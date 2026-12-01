@@ -475,7 +475,8 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
     nuevas del asesor de seguridad). **No probado contra el servidor real**: el modal con la sesión de un usuario real (el frontend se publica después de la migración; sin ella el botón
     abriría el modal pero la carga avisaría del error).
 - **Fotografías de soporte al cerrar** (migración 0047, dic-2026; `js/panel/eventos-fotos.js` + modal `#cierre-overlay` de `eventos.html`): «🔒 Cerrar evento» ya no cierra de una
-  (ni pide `confirm()`): valida el formulario y la base de datos de asistentes y abre el diálogo «Cerrar evento», con la galería de fotos, «📷 Agregar fotografías» (varias a la vez; en el
+  (ni pide `confirm()`): valida el formulario y la base de datos de asistentes (si falta, `pedirBaseDatos` lleva al paso 7, resalta en rojo el recuadro «Base de datos de asistentes»
+  y deja el cursor en la fecha, o en «No aplica» si la fecha está deshabilitada) y abre el diálogo «Cerrar evento», con la galería de fotos, «📷 Agregar fotografías» (varias a la vez; en el
   celular ofrece la cámara) y el botón que cierra. Cerrar sin fotos se permite, con aviso; el botón se deshabilita mientras suben. La misma galería sale en el paso 7 («📷 Fotografías del
   evento», visible en Realizada y Cerrada). Las fotos salen en el **PDF** del evento, sección «Registro fotográfico del evento»: dos por fila, tres filas por hoja, ajustadas sin deformar,
   con quién la subió y cuándo (también desde el Tablero, que usa el mismo `EVENTO_PDF.ver`).

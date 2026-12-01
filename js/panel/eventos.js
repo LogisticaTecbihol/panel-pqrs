@@ -882,12 +882,7 @@
     if (!e) return;
     var d = leerForm();
     if (!revisar(d)) return;
-    if (nuevo === 'cerrada') {
-      if (!d.bd_asistentes_fecha && !d.bd_no_aplica) {
-        showToast('Para cerrar el evento registra la fecha en que llegó la base de datos de asistentes, o márcala como «no aplica»', '#e74c3c');
-        return;
-      }
-    }
+    if (nuevo === 'cerrada' && !d.bd_asistentes_fecha && !d.bd_no_aplica) { pedirBaseDatos(); return; }
     if (nuevo === 'aprobada' && ESTADO_RANK[e.estado] <= 2) {
       var aviso = e.extemporanea ? '\n\n⚠ Esta solicitud llegó con ' + e.dias_anticipacion + ' días de anticipación (la política pide ' + DIAS_MINIMOS + ').' : '';
       if (!confirm('¿Aprobar el evento «' + e.nombre + '»?\n\nSe creará sola una tarea tipo Evento en el Tablero con los materiales y la logística pedidos.' + aviso)) return;
@@ -984,15 +979,26 @@
       : total ? total + (total === 1 ? ' foto lista' : ' fotos listas') + ' para el PDF.' : 'Sin fotografías todavía.';
     if (!cerrando) b.disabled = subiendo > 0;
   }
+  // Cerrar exige la base de datos de asistentes (fecha en que llegó o «no aplica»; la BD también lo impone). En vez de solo avisar, lleva
+  // al recuadro: abre su paso, lo resalta un momento y pone el cursor en la fecha (o en «No aplica» si la fecha está deshabilitada).
+  function pedirBaseDatos() {
+    showToast('Para cerrar el evento registra la fecha en que llegó la base de datos de asistentes, o márcala como «no aplica»', '#e74c3c');
+    MODAL.close('cierre-overlay');
+    var box = $('e-bd-box'), sec = box.closest('.ev-paso');
+    if (sec) mostrarPaso(Number(sec.getAttribute('data-paso')));
+    box.classList.remove('ev-resaltar');
+    void box.offsetWidth;   // reinicia la animación si se pulsa otra vez
+    box.classList.add('ev-resaltar');
+    box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    var campo = $('e-bd-fecha').disabled ? $('e-bd-na') : $('e-bd-fecha');
+    setTimeout(function () { campo.focus({ preventScroll: true }); }, 60);
+  }
   function abrirCierre() {
     var e = eventoById[editId];
     if (!e || e.estado !== 'realizada') return;
     var d = leerForm();
     if (!revisar(d)) return;
-    if (!d.bd_asistentes_fecha && !d.bd_no_aplica) {
-      showToast('Para cerrar el evento registra la fecha en que llegó la base de datos de asistentes, o márcala como «no aplica»', '#e74c3c');
-      return;
-    }
+    if (!d.bd_asistentes_fecha && !d.bd_no_aplica) { pedirBaseDatos(); return; }
     cerrando = false;
     $('cierre-meta').textContent = refEv(e) + ' · ' + e.nombre;
     $('cierre-confirmar').textContent = '🔒 Cerrar evento';
