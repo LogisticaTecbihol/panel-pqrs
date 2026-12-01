@@ -26,7 +26,8 @@
 //   pdf      -> lo que imprime el PDF del evento (js/panel/eventos-pdf.js) para que Pedidos arme el MISMO
 //               documento (copia en panel-pedidos: js/eventos-pdf.js): la fila del evento (lista blanca
 //               COLS_PDF), el checklist SIN notas (cada actividad con sus archivos de evidencia), los nombres de
-//               sus responsables, los adjuntos y las fotos, con URL firmada de lectura (10 min). Solo el evento
+//               sus responsables, los adjuntos y las fotos, con URL firmada de lectura (10 min), y cuántos asistentes
+//               se registraron (`evento.asistentes_registrados`, solo el número, sin datos personales). Solo el evento
 //               de esa solicitud (id + origen_ref), en cualquier estado. Decisión del 2026-12-01: el PDF completo,
 //               con checklist, evidencia de las actividades y fotos, lo ven en Pedidos el solicitante, a nombre
 //               de quién se hizo y los aprobadores.
@@ -634,16 +635,21 @@ async function pdf(admin: any, body: any) {
   if (t.error) throw t.error
   if (!t.data) throw new Rechazo('El evento ya no está en el módulo de Eventos de Mercadeo', 404)
 
-  const [chk, adj, fot] = await Promise.all([
+  const [chk, adj, fot, asi] = await Promise.all([
     // Sin `notas`: son internas de Mercadeo (el PDF de pqrs tampoco las imprime).
     admin.from('mercadeo_evento_checklist').select('id, descripcion, hecha, responsable_id, fecha_limite, hecha_por_nombre, hecha_en')
       .eq('evento_id', eventoId).order('id', { ascending: true }),
     admin.from('mercadeo_evento_adjuntos').select('storage_path, nombre_original, tamano_bytes, tipo_mime').eq('evento_id', eventoId).order('id', { ascending: true }),
     admin.from('mercadeo_evento_fotos').select('storage_path, nombre_original, subido_por_nombre, creado_en')
       .eq('evento_id', eventoId).order('id', { ascending: true }),
+    // Registro de asistentes (0042): SOLO el número; cédulas, teléfonos y correos no salen de Mercadeo.
+    admin.from('mercadeo_evento_asistentes').select('id', { count: 'exact', head: true }).eq('evento_id', eventoId),
   ])
   if (chk.error) throw chk.error
   if (adj.error) throw adj.error
+  if (asi.error) console.error('solicitud-evento-pedidos (pdf): no se pudo contar los asistentes:', asi.error.message)
+  // Va DENTRO de `evento` porque la función de Pedidos reenvía `evento` tal cual (así no hay que redesplegarla). null = no se pudo contar.
+  const evento = { ...t.data, asistentes_registrados: asi.error ? null : (asi.count ?? 0) }
 
   // Nombres de los responsables, con el mismo criterio que list_equipo_mercadeo() (lo que usa el PDF de pqrs): admin, o
   // módulo 'mercadeo' sin rol 'lector'; nombre o, si está vacío, el correo. Solo se devuelven id y nombre.
@@ -731,7 +737,7 @@ async function pdf(admin: any, body: any) {
 
   return respuesta(200, {
     ok: true,
-    evento: t.data,
+    evento,
     checklist,
     equipo,
     adjuntos,

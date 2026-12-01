@@ -459,7 +459,7 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
     1, «👥 1 asistente»). Sale de `asisConteo` (el mismo RPC `mercadeo_evento_asistentes_conteo()` del botón), así que no depende del estado: un evento cancelado que alcanzó a tener planilla también lo muestra, y se
     actualiza al instante al agregar o eliminar desde el modal. Si el RPC falla no hay indicador (la lista sigue). Probado con un arnés de navegador y un Supabase simulado; no contra el servidor real.
   - **Tabla** `mercadeo_evento_asistentes` (APARTE de `mercadeo_evento_adjuntos` y del checklist, a propósito: son DATOS PERSONALES —cédula, teléfono, correo— y la función puente
-    `solicitud-evento-pedidos` y el PDF no los leen; el solicitante de Pedidos no los ve). Trigger `mercadeo_evento_asistentes_reglas` (BEFORE INSERT/UPDATE/DELETE): solo escribe con el
+    `solicitud-evento-pedidos` y el PDF no los leen; el solicitante de Pedidos no los ve; solo sale el NÚMERO de registrados, ver «Asistentes registrados» del PDF). Trigger `mercadeo_evento_asistentes_reglas` (BEFORE INSERT/UPDATE/DELETE): solo escribe con el
     evento **Aprobada / En preparación / Realizada** (Cerrada y las demás quedan de solo lectura; la lista queda congelada al cerrar); normaliza el texto (vacío = sin dato, correo en minúsculas);
     **la misma cédula no se repite dentro de un evento** (se compara sin puntos, guiones ni espacios, `cedula_clave`, con índice único parcial de respaldo; la misma cédula en otro evento sí
     se permite; sin cédula no hay control de repetidos); tope de 2000 por evento; `creado_por*` / `modificado_por*` los sella el servidor y «modificado por» solo cambia si algo cambió de
@@ -527,8 +527,15 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
     `nombreArchivo` copiados tal cual (comprobado: mismos bytes); solo cambia cómo llegan los datos. **Si cambias el PDF aquí, copia el cambio allá.** Los datos los da la acción `pdf` de
     `solicitud-evento-pedidos` (solo con el secreto del puente; la llama la función `solicitud-evento` de Pedidos, que comprueba el permiso): busca el evento por `id` **y** `origen_ref`, devuelve
     la fila con la lista blanca `COLS_PDF` (**si `solicitud` usa otra columna de `mercadeo_eventos`, agrégala ahí**; si no, en Pedidos sale vacía), el checklist sin `notas`, solo `{id, nombre}` de los
-    responsables (mismo criterio que `list_equipo_mercadeo()`), los adjuntos y las fotos con URL firmada de lectura de 10 min. No entrega la evidencia de cada actividad (0041) ni los asistentes (0042).
+    responsables (mismo criterio que `list_equipo_mercadeo()`), los adjuntos y las fotos con URL firmada de lectura de 10 min, la evidencia de cada actividad dentro del checklist (v9) y el
+    número de asistentes dentro de `evento` (v10). De los asistentes (0042) no entrega nada más.
     Desplegar `solicitud-evento-pedidos` ANTES que `solicitud-evento` de Pedidos (si no, Pedidos responde «Mercadeo todavía no tiene habilitado el PDF del evento»).
+  - **Asistentes registrados** (dic-2026, sin migración): en «Estado y aprobaciones», la fila «Asistentes registrados: N personas registradas en la planilla de asistencia» cuando el
+    Registro de asistentes (0042) tiene al menos una persona, en cualquier estado del evento. Solo el número: nombres, cédulas, teléfonos y correos no salen en el PDF. No es una columna:
+    `ver` (pqrs) la cuenta con `select('id', { count: 'exact', head: true })` y la agrega a una COPIA de la fila como `asistentes_registrados`; para Pedidos, la acción `pdf` del puente (v10)
+    la pone DENTRO de `evento` (la función `solicitud-evento` de Pedidos reenvía `evento` tal cual, así que no se tocó). `null` = no se pudo contar (la fila dice «No se pudo consultar» y el
+    PDF sale igual); 0 o sin el campo (puente anterior) = sin fila. Probado: el puente en Node con un Supabase simulado (cuenta solo los del evento, sin datos personales, 0, consulta caída) y
+    el PDF con un arnés de navegador (1, 3, 0, 1.500, consulta caída, evento Aprobada, sin el campo, la fila del llamador no se modifica). No probado contra el servidor real.
 - **Columna «Por aprobar» del Tablero** (`mercadeo.js`, sin migración): las solicitudes con estado `radicada` / `en_revision` se ven en el Tablero desde que llegan, en una
   columna de SOLO LECTURA a la izquierda de «Recibido» (borde punteado, chip «⏳ Pendiente de aprobación»). NO son tareas: no se arrastran (las listas con `data-estado` son
   las únicas que reciben), no tienen responsable ni color, y no cuentan en Indicadores / CRM > Indicadores ni en «Tareas abiertas»; solo suman a la tarjeta-resumen «Eventos por

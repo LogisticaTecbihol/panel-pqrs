@@ -183,7 +183,8 @@ var EVENTO_PDF = (function () {
     return out;
   }
 
-  // ctx = { e (fila de mercadeo_eventos), cat: { OBJETIVOS, CANALES, MATERIALES, LOGISTICA }, estado (texto), empresa (texto),
+  // ctx = { e (fila de mercadeo_eventos, más `asistentes_registrados`: número de personas del Registro de asistentes, null si no se
+  //         pudo consultar), cat: { OBJETIVOS, CANALES, MATERIALES, LOGISTICA }, estado (texto), empresa (texto),
   //         checklist: [fila de mercadeo_evento_checklist], equipo: [{id,nombre}], adjuntos: [{nombre_original, tamano_bytes}],
   //         vistasAdjuntos: [resultado de prepararAdjuntos] (facsímiles; vacío si no hay adjuntos),
   //         vistasActividades: [{ actividad (texto), vistas: [resultado de prepararAdjuntos] }] (evidencia del checklist; opcional,
@@ -282,6 +283,11 @@ var EVENTO_PDF = (function () {
     if (e.estado === 'realizada' || e.estado === 'cerrada') {
       filasEstado.push(['Base de datos de asistentes', e.bd_no_aplica ? 'No aplica' : (e.bd_asistentes_fecha ? 'Recibida el ' + fecha(e.bd_asistentes_fecha) : 'Pendiente')]);
     }
+    // Personas digitadas en el Registro de asistentes (migración 0042). Solo el número: los datos personales no salen en el PDF.
+    // No es una columna: la agrega quien arma el PDF (`ver`, o el puente para Pedidos). null = no se pudo consultar; 0 o sin dato = no sale.
+    var nAsis = e.asistentes_registrados;
+    if (nAsis === null) filasEstado.push(['Asistentes registrados', 'No se pudo consultar']);
+    else if (nAsis > 0) filasEstado.push(['Asistentes registrados', Number(nAsis).toLocaleString('es-CO') + (nAsis === 1 ? ' persona registrada' : ' personas registradas') + ' en la planilla de asistencia']);
     if (e.cerrado_en) filasEstado.push(['Cerrada', fechaHora(e.cerrado_en)]);
     seccion('Estado y aprobaciones', filasEstado);
 
@@ -503,10 +509,12 @@ var EVENTO_PDF = (function () {
         o.equipo && o.equipo.length ? Promise.resolve({ data: o.equipo }) : sb.rpc('list_equipo_mercadeo'),
         sb.from('mercadeo_evento_fotos').select('storage_path,nombre_original,subido_por_nombre,creado_en').eq('evento_id', id).order('id', { ascending: true }),
         sb.from('mercadeo_evento_checklist_adjuntos').select('actividad_id,nombre_original,tamano_bytes,tipo_mime,storage_path').eq('evento_id', id).order('id', { ascending: true }),
+        sb.from('mercadeo_evento_asistentes').select('id', { count: 'exact', head: true }).eq('evento_id', id),
       ]);
       for (var i = 0; i < 3; i++) if (rs[i].error) throw rs[i].error;
-      var e = rs[0].data;
-      if (!e) throw new Error('El evento ya no existe o no tienes permiso para verlo');
+      if (!rs[0].data) throw new Error('El evento ya no existe o no tienes permiso para verlo');
+      // Copia de la fila (la que pasa quien llama no se toca) con el número de asistentes registrados (null si la consulta falla).
+      var e = Object.assign({}, rs[0].data, { asistentes_registrados: rs[6].error ? null : (rs[6].count || 0) });
       var equipo = rs[3].error || !rs[3].data ? (o.equipo || []) : rs[3].data;
       // Si no se pueden consultar las fotos, el PDF sale igual y lo dice en su sección.
       var fotos = [], fotosError = '';
