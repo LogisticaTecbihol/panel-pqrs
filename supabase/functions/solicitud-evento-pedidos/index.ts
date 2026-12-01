@@ -25,10 +25,11 @@
 //               en_revision); idempotente.
 //   pdf      -> lo que imprime el PDF del evento (js/panel/eventos-pdf.js) para que Pedidos arme el MISMO
 //               documento (copia en panel-pedidos: js/eventos-pdf.js): la fila del evento (lista blanca
-//               COLS_PDF), el checklist SIN notas, los nombres de sus responsables, los adjuntos y las fotos
-//               con URL firmada de lectura (10 min). Solo el evento de esa solicitud (id + origen_ref), en
-//               cualquier estado. Decisión del 2026-12-01: el PDF completo, con checklist y fotos, lo ven en
-//               Pedidos el solicitante, a nombre de quién se hizo y los aprobadores.
+//               COLS_PDF), el checklist SIN notas (cada actividad con sus archivos de evidencia), los nombres de
+//               sus responsables, los adjuntos y las fotos, con URL firmada de lectura (10 min). Solo el evento
+//               de esa solicitud (id + origen_ref), en cualquier estado. Decisión del 2026-12-01: el PDF completo,
+//               con checklist, evidencia de las actividades y fotos, lo ven en Pedidos el solicitante, a nombre
+//               de quién se hizo y los aprobadores.
 //
 // Autenticación: header x-bridge-secret contra PEDIDOS_BRIDGE_SECRET (el mismo de
 // solicitud-mercadeo-pedidos). Desplegar con verify_jwt = false: lo que protege es el secreto.
@@ -696,10 +697,42 @@ async function pdf(admin: any, body: any) {
     }
   }
 
+  // Evidencia de cada actividad (archivos del checklist, migración 0041): va DENTRO de su fila del checklist (`archivos`, con URL firmada de
+  // 10 min) para que el PDF de Pedidos la dibuje igual que el de pqrs (decisión del 2026-12-01). Así no hace falta tocar la función de Pedidos,
+  // que reenvía `checklist` tal cual. Si no se puede consultar o firmar, cada fila lleva `archivos_error` y el PDF lo dice en esa sección.
+  const checklist = (chk.data || []).map((a: any) => ({ ...a, archivos: [] as any[] }))
+  if (checklist.length) {
+    const ev = await admin.from('mercadeo_evento_checklist_adjuntos')
+      .select('actividad_id, storage_path, nombre_original, tamano_bytes, tipo_mime').eq('evento_id', eventoId).order('id', { ascending: true })
+    let errorEvidencia = ''
+    if (ev.error) {
+      console.error('solicitud-evento-pedidos (pdf): no se pudo leer la evidencia de las actividades:', ev.error.message)
+      errorEvidencia = 'error al consultarlos en Mercadeo'
+    } else if ((ev.data || []).length) {
+      const s = await admin.storage.from(BUCKET).createSignedUrls(ev.data.map((x: any) => x.storage_path), FOTO_URL_SEGUNDOS)
+      if (s.error) {
+        console.error('solicitud-evento-pedidos (pdf): no se pudo firmar la evidencia de las actividades:', s.error.message)
+        errorEvidencia = 'error al prepararlos en Mercadeo'
+      } else {
+        const porRuta = new Map<string, any>()
+        for (const d of s.data || []) porRuta.set(d.path, d)
+        const porActividad = new Map<number, any[]>()
+        for (const x of ev.data) {
+          const d = porRuta.get(x.storage_path)
+          const lista = porActividad.get(x.actividad_id) || []
+          lista.push({ nombre_original: x.nombre_original, tamano_bytes: x.tamano_bytes, tipo_mime: x.tipo_mime, url: d && !d.error ? d.signedUrl : null })
+          porActividad.set(x.actividad_id, lista)
+        }
+        for (const a of checklist) a.archivos = porActividad.get(a.id) || []
+      }
+    }
+    if (errorEvidencia) for (const a of checklist) a.archivos_error = errorEvidencia
+  }
+
   return respuesta(200, {
     ok: true,
     evento: t.data,
-    checklist: chk.data || [],
+    checklist,
     equipo,
     adjuntos,
     fotos,
