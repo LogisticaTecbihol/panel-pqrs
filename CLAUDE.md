@@ -476,6 +476,29 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
     caída sin error; evento Aprobado y «no aplica» sin relectura; evento con fecha futura; segundo asistente sin relectura; recarga con el formulario abierto). Tras aplicarla: triggers creados, las tres funciones
     sin EXECUTE para `authenticated`/`anon` y sin advertencias nuevas del asesor de seguridad. **No probado con una sesión real**: registrar un asistente en un
     evento Realizado sin fecha desde el panel publicado.
+  - **Teléfono de 10 dígitos exactos** (migración 0050, **aplicada el 2026-12-01**, versión `eventos_asistentes_telefono_10_digitos`; pedido del usuario 2026-12-01: primero «máximo 10, como un celular
+    de Colombia» y luego «exigir 10 exactos»): sigue siendo opcional, pero si se escribe debe tener 10 dígitos (los fijos también desde 2021: 601 + el número). Se
+    cuentan solo los dígitos (espacios y guiones se permiten; un «+57» delante suma 2 y no pasa; el antiguo mínimo de 7 desaparece). `eventos-asistentes.js`
+    (`TEL_DIGITOS`, `telDigitos`) lo valida antes de guardar con «El teléfono debe tener 10 dígitos … Tiene N.» y el campo trae el ejemplo `p. ej. 3001234567`; en la BD
+    es el CHECK `mercadeo_evento_asis_telefono_digitos_check`, **NOT VALID** a propósito: las dos filas que ya no la cumplían (EV-6 `30024337610`, 11 dígitos; EV-5
+    `311464101`, 9; no se sabe qué dígito sobra o falta) no bloquean la migración ni se corrigen solas, pero editar a esas personas exige corregir el teléfono, y la
+    tabla del modal las marca en rojo con ⚠ (`celdaTel`). Cuando no quede ninguna, `VALIDATE CONSTRAINT` (probado: pasa tras corregir las dos). Probado en SQL en una
+    transacción revertida (10 dígitos, con espacios y guion, fijo 601…, vacío, sin teléfono; rechazados 11, 9, 7, +57 y texto; editar las dos filas viejas sin y con
+    corrección; sin sesión) y la interfaz con un arnés de navegador y un Supabase simulado (11, 9, 7 y +57 no se envían y dejan el cursor en el teléfono; vacío, fijo
+    y 10 con guiones se guardan; las filas viejas salen con ⚠, no se guardan sin corregir y al corregir se quita la marca).
+  - **Municipio del asistente** (migración 0051, **aplicada el 2026-12-01**, versión `eventos_asistentes_municipio`; pedido del usuario 2026-12-01): columnas `municipio` + `departamento` (opcionales,
+    van juntas: CHECK `mercadeo_evento_asis_geo_check`; 2–80 caracteres cada una). En el formulario es UN campo «Municipio» (`#asis-muni`) con el buscador `initAutocomplete`
+    sobre la lista oficial `COLOMBIA_DEPTOS_MUNIS` (la misma del lugar del evento): busca en «municipio + departamento» (p. ej. «union nari»), muestra primero los que empiezan
+    por lo escrito y deja «Municipio, Departamento» en el campo. Escrito a mano también vale si corresponde a UN solo municipio («cachipay», «la union - narino»); si el nombre
+    se repite («La Unión» está en 4 departamentos) o no existe, no se guarda y lo dice (`resolverMunicipio`). Como en 0035, **la lista solo se exige en el navegador**: la BD no
+    tiene tabla de municipios. Con la lista abierta, Escape solo la cierra (no el modal). La tabla tiene la columna «Municipio» (con el departamento debajo), el buscador de la
+    lista y el CSV («Municipio», «Departamento») lo incluyen. La migración reescribe `mercadeo_evento_asistentes_reglas()` desde la definición vigente: limpia espacios de las dos
+    columnas y las cuenta para «modificado por». Los asistentes ya registrados quedan sin municipio. Probado en SQL en una transacción revertida (alta y limpieza, vacíos → NULL,
+    uno sin el otro, > 80, agregar/quitar en una fila vieja, mismos datos no cambian el sello, cédula repetida sigue, `anon` sin acceso) y la interfaz con un arnés de navegador y
+    un Supabase simulado (sugerencias, elegir con mouse y con flechas + Enter sin enviar el formulario, escrito único, ambiguo, inexistente, vacío, editar sin tocarlo, cambiarlo y
+    quitarlo, Escape, buscar por departamento, CSV, celular). Tras aplicar 0050 y 0051: restricciones y columnas creadas, la función conserva el tope de 2000 y la regla
+    de cédula, sin advertencias nuevas del asesor de seguridad, y una prueba revertida contra producción (alta con municipio y teléfono de 10, rechazo de 9 dígitos y de
+    municipio sin departamento). Siguen fuera de la regla del teléfono las filas 13 (EV-5) y 26 (EV-6). **No probado con una sesión real** desde el panel publicado.
   - **Bitácora**: tipo nuevo `asistente`, solo al ELIMINAR a alguien (nombre, sin cédula: la bitácora sobrevive a la fila); las altas no se registran una por una. Al borrar el evento entero
     (cascada) no se anota nada. `evTexto` de `eventos.js` lo dibuja.
   - **RLS**: el módulo `mercadeo` (y admin) lee, inserta, edita y borra; SST sin el módulo y `anon` no ven nada (el RPC es `SECURITY INVOKER`, pasa por la RLS).

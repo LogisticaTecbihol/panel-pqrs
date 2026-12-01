@@ -2,13 +2,15 @@
 //
 // Digitaliza la «Planilla de asistencia» que los asistentes firman en papel (IASO «Registro de asistencia»): nombre completo,
 // número de cédula, cultivo principal, vereda o ubicación, número de hectáreas, teléfono, correo y si ya usó productos
-// orgánicos / biorracionales (Sí/No). La firma queda en el papel. Un formulario arriba (mismas columnas que la planilla) y,
+// orgánicos / biorracionales (Sí/No); además el municipio (y su departamento) de la lista oficial de Colombia (migración 0051,
+// buscador sobre js/shared/colombia-geo.js). La firma queda en el papel. Un formulario arriba (mismas columnas que la planilla) y,
 // debajo, la lista de lo ya digitado, con editar, eliminar, buscador y descarga a Excel (CSV).
 //
 // Cada asistente se guarda al instante (insert / update / delete directos contra mercadeo_evento_asistentes); las reglas
 // (estado del evento, cédula repetida, tope, quién registró) las impone el trigger de la BD, aquí solo se validan los formatos
 // para avisar antes. DATOS PERSONALES: solo el módulo `mercadeo` los lee; no van a Pedidos ni al PDF.
 // Depende de supabase-client.js (escHtml, fmtDateOnly, fmtDateTime, fetchAll, norm, errMsg, showToast), modal.js (MODAL),
+// autocomplete.js (initAutocomplete) y colombia-geo.js (COLOMBIA_DEPTOS_MUNIS),
 // eventos-pdf.js (EVENTO_PDF.ESTADO_T) y del modal #asistentes-overlay de eventos.html.
 var EVENTO_ASISTENTES = (function () {
   var TABLA = 'mercadeo_evento_asistentes';
@@ -27,6 +29,51 @@ var EVENTO_ASISTENTES = (function () {
   function fmtHa(v) { return Number(v).toLocaleString('es-CO', { maximumFractionDigits: 2 }); }
   function siNo(v) { return v === true ? 'Sí' : v === false ? 'No' : '—'; }
   function celda(v) { return v ? esc(v) : '<span class="mk-sin">—</span>'; }
+  var TEL_DIGITOS = 10;
+  function telDigitos(t) { return t ? (String(t).match(/\d/g) || []).length : 0; }
+  // Teléfono guardado antes de la regla de 10 dígitos (migración 0050) que no la cumple: se marca para corregirlo con ✏️.
+  function celdaTel(t) {
+    if (!t || telDigitos(t) === TEL_DIGITOS) return celda(t);
+    return '<span style="color:#c0392b;font-weight:700" title="Tiene ' + telDigitos(t) + ' dígitos (deben ser 10): corrígelo con ✏️">⚠ ' + esc(t) + '</span>';
+  }
+
+  // ── Municipio (migración 0051) ──
+  // Un solo campo que busca en «municipio + departamento» de la lista oficial (la misma del lugar del evento) y muestra lo elegido como
+  // «Municipio, Departamento». Se guardan las dos partes por separado. Escribir a mano también vale si corresponde a UN municipio de la lista
+  // (p. ej. «cachipay»); si el nombre se repite en varios departamentos («La Unión») hay que elegirlo de la lista.
+  var _munis = null;
+  function clave(s) { return norm(s).replace(/[^a-z0-9ñ]+/g, ' ').trim(); }
+  function munis() {
+    if (!_munis) {
+      _munis = [];
+      Object.keys(COLOMBIA_DEPTOS_MUNIS).forEach(function (dep) {
+        COLOMBIA_DEPTOS_MUNIS[dep].forEach(function (m) { _munis.push({ municipio: m, departamento: dep, cm: clave(m), cmd: clave(m + ' ' + dep) }); });
+      });
+    }
+    return _munis;
+  }
+  function geoTxt(g) { return g ? g.municipio + ', ' + g.departamento : ''; }
+  // Lo escrito en el campo → { geo } (null si está vacío) o { err }.
+  function resolverMunicipio(txt) {
+    if (!txt) return { geo: null };
+    if (st.geo && txt === geoTxt(st.geo)) return { geo: st.geo };
+    var k = clave(txt);
+    var exactos = munis().filter(function (m) { return m.cmd === k; });
+    if (!exactos.length) exactos = munis().filter(function (m) { return m.cm === k; });
+    if (exactos.length === 1) return { geo: exactos[0] };
+    if (exactos.length > 1) return { err: 'Hay ' + exactos.length + ' municipios llamados «' + exactos[0].municipio + '»: elige en la lista el del departamento correcto' };
+    return { err: 'Elige el municipio de la lista de municipios de Colombia (escribe parte del nombre y selecciónalo)' };
+  }
+  // Sugerencias ordenadas: primero los que empiezan por lo escrito, luego el resto; todas las palabras deben aparecer en «municipio departamento».
+  function sugerenciasMunicipio() {
+    var k = clave($('asis-muni').value), palabras = k ? k.split(' ') : [];
+    return munis().filter(function (m) { return palabras.every(function (p) { return m.cmd.indexOf(p) >= 0; }); })
+      .sort(function (a, b) { return (a.cm.indexOf(k) === 0 ? 0 : 1) - (b.cm.indexOf(k) === 0 ? 0 : 1) || a.municipio.localeCompare(b.municipio, 'es'); });
+  }
+  function celdaMunicipio(f) {
+    if (!f.municipio) return '<span class="mk-sin">—</span>';
+    return esc(f.municipio) + (f.departamento ? '<div class="ac-sub">' + esc(f.departamento) + '</div>' : '');
+  }
 
   // ── Lectura y validación del formulario ──
   // Devuelve { d } con lo que se envía a la BD, o { err, campo } con el primer problema. Solo el nombre es obligatorio: la planilla en papel
@@ -36,6 +83,8 @@ var EVENTO_ASISTENTES = (function () {
       nombre: limpio($('asis-nombre').value),
       cedula: limpio($('asis-cedula').value),
       cultivo: limpio($('asis-cultivo').value),
+      municipio: null,
+      departamento: null,
       vereda: limpio($('asis-vereda').value),
       telefono: limpio($('asis-tel').value),
       correo: limpio($('asis-correo').value).toLowerCase(),
@@ -48,12 +97,20 @@ var EVENTO_ASISTENTES = (function () {
     if (d.cedula && (d.cedula.length < 4 || d.cedula.length > 20 || !/^[0-9A-Za-z.\- ]+$/.test(d.cedula))) {
       falla('asis-cedula', 'La cédula debe tener de 4 a 20 caracteres (solo letras, números, puntos o guiones)');
     }
+    var geo = resolverMunicipio(limpio($('asis-muni').value));
+    if (geo.err) falla('asis-muni', geo.err);
+    else if (geo.geo) { d.municipio = geo.geo.municipio; d.departamento = geo.geo.departamento; }
     var ha = $('asis-ha').value.replace(/\s/g, '').replace(',', '.');
     if (ha) {
       if (!/^\d{1,6}(\.\d{1,2})?$/.test(ha) || Number(ha) > 100000) falla('asis-ha', 'Las hectáreas deben ser un número con hasta 2 decimales (p. ej. 2,5)');
       else d.hectareas = Number(ha);
     }
-    if (d.telefono && (d.telefono.match(/\d/g) || []).length < 7) falla('asis-tel', 'El teléfono debe tener al menos 7 dígitos');
+    // Exactamente 10 dígitos, como un celular de Colombia (los fijos también desde 2021: 601 + el número). Se cuentan solo los dígitos: espacios
+    // y guiones no estorban, pero un +57 delante suma 2. Sigue siendo opcional. La BD impone lo mismo (migración 0050, `mercadeo_evento_asis_telefono_digitos_check`).
+    var digitosTel = telDigitos(d.telefono);
+    if (d.telefono && digitosTel !== TEL_DIGITOS) {
+      falla('asis-tel', 'El teléfono debe tener 10 dígitos, como un celular de Colombia (p. ej. 3001234567, sin el +57; un fijo lleva el indicativo, p. ej. 6012345678). Tiene ' + digitosTel + '.');
+    }
     if (d.correo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.correo)) falla('asis-correo', 'El correo no tiene un formato válido (p. ej. nombre@correo.com)');
     return err ? { err: err, campo: campo } : { d: d };
   }
@@ -62,6 +119,8 @@ var EVENTO_ASISTENTES = (function () {
     $('asis-nombre').value = f ? f.nombre : '';
     $('asis-cedula').value = f && f.cedula ? f.cedula : '';
     $('asis-cultivo').value = f && f.cultivo ? f.cultivo : '';
+    st.geo = f && f.municipio ? { municipio: f.municipio, departamento: f.departamento || '' } : null;
+    $('asis-muni').value = geoTxt(st.geo);
     $('asis-vereda').value = f && f.vereda ? f.vereda : '';
     $('asis-ha').value = f && f.hectareas !== null && f.hectareas !== undefined ? String(f.hectareas).replace('.', ',') : '';
     $('asis-tel').value = f && f.telefono ? f.telefono : '';
@@ -138,15 +197,15 @@ var EVENTO_ASISTENTES = (function () {
 
   function renderTabla() {
     var body = $('asis-body');
-    if (st.cargando) { body.innerHTML = '<tr><td colspan="10" class="empty">Cargando…</td></tr>'; return; }
-    if (st.error) { body.innerHTML = '<tr><td colspan="10" class="empty">No se pudo cargar la lista de asistentes.</td></tr>'; return; }
+    if (st.cargando) { body.innerHTML = '<tr><td colspan="11" class="empty">Cargando…</td></tr>'; return; }
+    if (st.error) { body.innerHTML = '<tr><td colspan="11" class="empty">No se pudo cargar la lista de asistentes.</td></tr>'; return; }
     var q = norm(st.buscar), edit = editable();
     var lista = st.filas.map(function (f, i) { return { f: f, n: i + 1 }; }).filter(function (x) {
-      return !q || norm([x.f.nombre, x.f.cedula, x.f.cultivo, x.f.vereda, x.f.telefono, x.f.correo].join(' ')).indexOf(q) >= 0;
+      return !q || norm([x.f.nombre, x.f.cedula, x.f.cultivo, x.f.municipio, x.f.departamento, x.f.vereda, x.f.telefono, x.f.correo].join(' ')).indexOf(q) >= 0;
     });
     $('asis-ct').textContent = st.filas.length ? '(' + lista.length + (lista.length !== st.filas.length ? ' de ' + st.filas.length : '') + ')' : '';
     if (!lista.length) {
-      body.innerHTML = '<tr><td colspan="10" class="empty">' + (st.filas.length ? 'Nadie coincide con la búsqueda.'
+      body.innerHTML = '<tr><td colspan="11" class="empty">' + (st.filas.length ? 'Nadie coincide con la búsqueda.'
         : edit ? 'Aún no hay asistentes registrados. Digita la planilla de asistencia con el formulario de arriba.'
           : enEstadoEditable() ? 'Aún no hay asistentes registrados.' : 'No se registraron asistentes en este evento.') + '</td></tr>';
       return;
@@ -160,9 +219,10 @@ var EVENTO_ASISTENTES = (function () {
         '<td><strong>' + esc(f.nombre) + '</strong></td>' +
         '<td>' + celda(f.cedula) + '</td>' +
         '<td>' + celda(f.cultivo) + '</td>' +
+        '<td>' + celdaMunicipio(f) + '</td>' +
         '<td>' + celda(f.vereda) + '</td>' +
         '<td class="asis-num">' + (f.hectareas === null || f.hectareas === undefined ? '<span class="mk-sin">—</span>' : esc(fmtHa(f.hectareas))) + '</td>' +
-        '<td>' + celda(f.telefono) + '</td>' +
+        '<td class="asis-tel">' + celdaTel(f.telefono) + '</td>' +
         '<td class="asis-correo">' + celda(f.correo) + '</td>' +
         '<td>' + (f.usa_organicos === null || f.usa_organicos === undefined ? '<span class="mk-sin">—</span>' : siNo(f.usa_organicos)) + '</td>' +
         '<td class="asis-acc">' + (edit ? '<button type="button" class="btn-ver" data-aa="editar" data-id="' + esc(f.id) + '" aria-label="Editar a ' + esc(f.nombre) + '">✏️</button> ' +
@@ -256,7 +316,7 @@ var EVENTO_ASISTENTES = (function () {
   }
 
   // ── Descarga a Excel (CSV con ; y BOM: es el formato que abre bien Excel configurado en español) ──
-  var COLS_CSV = ['No.', 'Nombre completo', 'Número de cédula', 'Cultivo principal', 'Vereda o ubicación', 'Número de hectáreas', 'Teléfono', 'Correo electrónico', '¿Ha usado productos orgánicos/biorracionales?'];
+  var COLS_CSV = ['No.', 'Nombre completo', 'Número de cédula', 'Cultivo principal', 'Municipio', 'Departamento', 'Vereda o ubicación', 'Número de hectáreas', 'Teléfono', 'Correo electrónico', '¿Ha usado productos orgánicos/biorracionales?'];
   function csvCelda(v) {
     var s = v === null || v === undefined ? '' : String(v);
     // Excel evalúa como fórmula lo que empieza por = + - @: se antepone un apóstrofo (salvo números y teléfonos).
@@ -268,7 +328,7 @@ var EVENTO_ASISTENTES = (function () {
     if (!st || !st.filas.length) { showToast('No hay asistentes para descargar', '#e74c3c'); return; }
     var lineas = [COLS_CSV.map(csvCelda).join(';')];
     st.filas.forEach(function (f, i) {
-      lineas.push([i + 1, f.nombre, f.cedula, f.cultivo, f.vereda,
+      lineas.push([i + 1, f.nombre, f.cedula, f.cultivo, f.municipio, f.departamento, f.vereda,
         f.hectareas === null || f.hectareas === undefined ? '' : String(f.hectareas).replace('.', ','),
         f.telefono, f.correo, f.usa_organicos === true ? 'Sí' : f.usa_organicos === false ? 'No' : ''].map(csvCelda).join(';'));
     });
@@ -295,13 +355,26 @@ var EVENTO_ASISTENTES = (function () {
   });
   $('asis-form').addEventListener('submit', function (ev) { ev.preventDefault(); if (st) guardar(); });
   $('asis-buscar').addEventListener('input', function () { if (st) { st.buscar = this.value; renderTabla(); } });
+  // Con la lista de municipios abierta, Escape solo la cierra (sin esto también cerraría el modal). Va ANTES de initAutocomplete,
+  // que la oculta en su propio manejador de la tecla.
+  $('asis-muni').addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    var abierta = [].some.call(document.querySelectorAll('.ac-dropdown'), function (dd) { return dd.style.display === 'block'; });
+    if (abierta) e.stopPropagation();
+  });
+  initAutocomplete($('asis-muni'), {
+    items: sugerenciasMunicipio,
+    match: function () { return true; },   // sugerenciasMunicipio ya filtró y ordenó
+    display: function (m) { return '<strong>' + esc(m.municipio) + '</strong><div class="ac-sub">' + esc(m.departamento) + '</div>'; },
+    onSelect: function (m) { if (st) st.geo = m; $('asis-muni').value = geoTxt(m); },
+  });
 
   return {
     // ¿Se muestra el botón de asistentes para este evento? (desde Aprobada; el evento Cerrado queda en solo lectura)
     disponible: function (e) { return !!e && CON_BOTON.indexOf(e.estado) >= 0; },
     // opts: { sb, evento, onCambio(eventoId, total) }
     abrir: function (opts) {
-      st = { sb: opts.sb, evento: opts.evento, filas: [], editId: null, ocupado: false, cargando: true, error: '', buscar: '', onCambio: opts.onCambio };
+      st = { sb: opts.sb, evento: opts.evento, filas: [], editId: null, ocupado: false, cargando: true, error: '', buscar: '', onCambio: opts.onCambio, geo: null };
       $('asis-buscar').value = '';
       renderCabecera();
       renderAviso();

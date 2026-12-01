@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mercadeo — Eventos</title>
-<link rel="stylesheet" href="../css/panel.css?v=20261201c">
+<link rel="stylesheet" href="../css/panel.css?v=20261201d">
 </head>
 <body data-modulo="mercadeo">
   <div class="header">
@@ -373,12 +373,14 @@
                 <input class="ef" id="asis-cedula" maxlength="20" inputmode="numeric" autocomplete="off"></div>
               <div><label class="ef-label" for="asis-cultivo">Cultivo principal</label>
                 <input class="ef" id="asis-cultivo" maxlength="100" list="asis-dl-cultivo" autocomplete="off"></div>
+              <div class="asis-2"><label class="ef-label" for="asis-muni">Municipio</label>
+                <input class="ef" id="asis-muni" maxlength="140" autocomplete="off" placeholder="Escribe parte del nombre y elígelo de la lista"></div>
               <div><label class="ef-label" for="asis-vereda">Vereda o ubicación</label>
                 <input class="ef" id="asis-vereda" maxlength="120" list="asis-dl-vereda" autocomplete="off"></div>
               <div><label class="ef-label" for="asis-ha">Número de hectáreas</label>
                 <input class="ef" id="asis-ha" maxlength="10" inputmode="decimal" autocomplete="off" placeholder="p. ej. 2,5"></div>
               <div><label class="ef-label" for="asis-tel">Teléfono</label>
-                <input class="ef" id="asis-tel" maxlength="40" inputmode="tel" autocomplete="off"></div>
+                <input class="ef" id="asis-tel" maxlength="40" inputmode="tel" autocomplete="off" placeholder="p. ej. 3001234567"></div>
               <div><label class="ef-label" for="asis-correo">Correo electrónico</label>
                 <input class="ef" id="asis-correo" type="email" maxlength="160" autocomplete="off"></div>
               <div class="asis-2"><label class="ef-label" for="asis-org">¿Ha usado productos orgánicos / biorracionales?</label>
@@ -397,11 +399,11 @@
         <div class="asis-barra">
           <div id="asis-resumen" class="asis-resumen"></div>
           <div class="asis-buscar"><label class="ef-label" for="asis-buscar">Buscar en la lista <span id="asis-ct" style="font-weight:400"></span></label>
-            <input class="ef" id="asis-buscar" data-lectura type="search" maxlength="80" placeholder="Nombre, cédula, vereda, cultivo…" autocomplete="off"></div>
+            <input class="ef" id="asis-buscar" data-lectura type="search" maxlength="80" placeholder="Nombre, cédula, municipio, vereda…" autocomplete="off"></div>
         </div>
         <div class="table-wrap">
           <table class="asis-tabla">
-            <thead><tr><th>No.</th><th>Nombre completo</th><th>Cédula</th><th>Cultivo</th><th>Vereda o ubicación</th><th>Ha</th><th>Teléfono</th><th>Correo</th><th title="¿Ha usado productos orgánicos / biorracionales?">¿Orgánicos?</th><th></th></tr></thead>
+            <thead><tr><th>No.</th><th>Nombre completo</th><th>Cédula</th><th>Cultivo</th><th>Municipio</th><th>Vereda o ubicación</th><th>Ha</th><th>Teléfono</th><th>Correo</th><th title="¿Ha usado productos orgánicos / biorracionales?">¿Orgánicos?</th><th></th></tr></thead>
             <tbody id="asis-body"></tbody>
           </table>
         </div>
@@ -425,7 +427,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="../js/panel/eventos-pdf.js?v=20261201e"></script>
   <script src="../js/panel/eventos-impacto.js?v=20261111"></script>
-  <script src="../js/panel/eventos-asistentes.js?v=20261123b"></script>
+  <script src="../js/panel/eventos-asistentes.js?v=20261201"></script>
   <script src="../js/panel/eventos-fotos.js?v=20261201"></script>
   <script src="../js/panel/auth.js?v=20261123"></script>
   <script src="../js/shared/solo-lectura.js?v=20261201"></script>

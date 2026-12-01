@@ -664,7 +664,7 @@ textarea.ef { resize: vertical; min-height: 80px; }
 .asis-tabla td, .asis-tabla th { vertical-align: middle; padding: 8px 7px; font-size: 0.8rem; }
 .asis-tabla .asis-n { color: #718096; font-weight: 700; width: 38px; }
 .asis-tabla .asis-num { text-align: right; white-space: nowrap; }
-.asis-tabla .asis-correo, .asis-tabla td:nth-child(3), .asis-tabla td:nth-child(7) { white-space: nowrap; }
+.asis-tabla .asis-correo, .asis-tabla td:nth-child(3), .asis-tabla .asis-tel { white-space: nowrap; }
 .asis-tabla .asis-acc { white-space: nowrap; text-align: right; }
 .asis-tabla tr.asis-editando td { background: #fffbeb; }
 @media (max-width: 900px) { .asis-grid { grid-template-columns: repeat(2, 1fr); } }
