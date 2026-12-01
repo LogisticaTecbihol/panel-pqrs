@@ -83,6 +83,17 @@
   function badge(txt, color) { return '<span class="mk-badge" style="background:' + esc(color) + '">' + esc(txt) + '</span>'; }
   function pad2(n) { return String(n).padStart(2, '0'); }
   function esFinal(e) { return !!e && FINALES.indexOf(e.estado) >= 0; }
+  // Pasos 1 a 5 (secciones 1 a 5 del formato) de un evento llegado de panel-pedidos: los diligenció el solicitante y solo un administrador
+  // los corrige (migración 0048, trigger trg_solicitante; mismas columnas que mercadeo_eventos_datos_solicitante()). Para los demás quedan de
+  // consulta y no se envían al guardar ni al cambiar de estado.
+  var PASOS_SOLICITANTE = 5;
+  var CAMPOS_SOLICITANTE = ['empresa', 'empresa_otra', 'solicitante_nombre', 'solicitante_area', 'solicitante_correo', 'solicitante_telefono',
+    'fecha_limite_aprobacion', 'nombre', 'descripcion', 'fecha_evento', 'hora_inicio', 'hora_fin', 'modalidad', 'lugar', 'lugar_municipio',
+    'lugar_departamento', 'lugar_distribuidor', 'lugar_distribuidor_nit', 'lugar_finca', 'plataforma', 'objetivos', 'objetivos_otro', 'productos',
+    'publico_objetivo', 'segmento_demografico', 'segmento_profesional', 'nivel_conocimiento', 'total_invitados', 'asistentes_presencial',
+    'asistentes_virtual', 'canales', 'canales_otro', 'materiales', 'materiales_otro', 'logistica', 'logistica_otro', 'presupuesto_estimado',
+    'total_solicitado', 'desglose_gastos'];
+  function solicitanteFijo(e) { return !!e && e.origen === 'panel_pedidos' && !esAdmin; }
   function hhmm(t) { return t ? String(t).slice(0, 5) : ''; }
   function numStr(v) { return v === null || v === undefined ? '' : String(v); }
   function fmtMonto(v) { return Number(v) ? Number(v).toLocaleString('es-CO') : ''; }
@@ -432,7 +443,7 @@
   function prodLimpio(s) { return String(s === null || s === undefined ? '' : s).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim(); }
   function prodClave(s) { return prodLimpio(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); }
   function pintarProductos() {
-    var bloq = esFinal(editId ? eventoById[editId] : null);
+    var ev = editId ? eventoById[editId] : null, bloq = esFinal(ev) || solicitanteFijo(ev);
     $('e-productos').innerHTML = productos.map(function (n, i) {
       return '<span class="ev-prod"><span>' + esc(n) + '</span><button type="button" data-act="producto-quitar" data-id="' + i + '" aria-label="Quitar ' + esc(n) + '"' + (bloq ? ' disabled' : '') + '>✕</button></span>';
     }).join('');
@@ -463,6 +474,14 @@
     [].slice.call($('e-desglose').querySelectorAll('input,button')).forEach(function (n) { n.disabled = bloq; });
     var add = document.querySelector('[data-act="gasto-agregar"]');
     if (add) add.disabled = bloq;
+  }
+  // Pasos 1 a 5 de un evento de Pedidos para quien no es admin: solo consulta (la BD rechaza el cambio de todas formas).
+  // Lo deshace la siguiente apertura del modal: llenarForm vuelve a dibujar listas y casillas, y bloquearForm habilita los campos.
+  function bloquearSolicitante() {
+    [].slice.call(document.querySelectorAll('#evento-overlay .ev-paso')).forEach(function (s) {
+      if (Number(s.getAttribute('data-paso')) > PASOS_SOLICITANTE) return;
+      [].slice.call(s.querySelectorAll('input, select, textarea, button')).forEach(function (n) { n.disabled = true; });
+    });
   }
 
   function llenarForm(e) {
@@ -640,7 +659,9 @@
 
   // Revisa todos los pasos: si alguno tiene error, lleva a ese paso, lo avisa y devuelve false.
   function revisar(d) {
+    var fijo = solicitanteFijo(editId ? eventoById[editId] : null);
     for (var n = 1; n <= PASOS.length; n++) {
+      if (fijo && n <= PASOS_SOLICITANTE) continue;   // no se editan ni se envían: no hay nada que corregir aquí
       var msg = validarPaso(d, n);
       if (msg) { marcarTodosVisitados(); mostrarPaso(n); showToast(msg, '#e74c3c'); return false; }
     }
@@ -650,9 +671,10 @@
   function marcarTodosVisitados() { PASOS.forEach(function (p) { visitados[p.n] = true; }); }
 
   function renderPasos() {
-    var d = leerForm(), final = esFinal(editId ? eventoById[editId] : null);
+    var ev = editId ? eventoById[editId] : null, d = leerForm(), final = esFinal(ev), fijo = solicitanteFijo(ev);
     $('e-pasos').innerHTML = PASOS.map(function (p) {
-      var est = p.n === paso ? 'actual' : (visitados[p.n] ? (!final && validarPaso(d, p.n) ? 'error' : 'ok') : '');
+      var revisa = !final && !(fijo && p.n <= PASOS_SOLICITANTE);
+      var est = p.n === paso ? 'actual' : (visitados[p.n] ? (revisa && validarPaso(d, p.n) ? 'error' : 'ok') : '');
       var marca = est === 'ok' ? '✓' : est === 'error' ? '!' : String(p.n);
       return '<li class="' + est + '"><button type="button" data-act="paso-ir" data-id="' + p.n + '"' + (est === 'actual' ? ' aria-current="step"' : '') +
         ' title="' + esc(p.t) + (est === 'error' ? ' — falta completar algo' : '') + '"><span class="num">' + marca + '</span><span class="txt">' + esc(p.t) + '</span></button></li>';
@@ -689,9 +711,10 @@
     return JSON.stringify(a) === JSON.stringify(b);
   }
   function diferencias(d) {
-    var base = comoForm(orig), diff = {};
+    var base = comoForm(orig), diff = {}, fijo = solicitanteFijo(orig);
     Object.keys(d).forEach(function (k) {
       if (k.charAt(0) === '_') return;
+      if (fijo && CAMPOS_SOLICITANTE.indexOf(k) >= 0) return;   // datos del solicitante de Pedidos: no se envían
       if (!igual(d[k], base[k])) diff[k] = d[k];
     });
     return diff;
@@ -713,6 +736,7 @@
     $('e-radicacion-help').textContent = deMercadeo
       ? 'Por defecto hoy; si el correo llegó antes, pon esa fecha (cuenta para la política de 15 días).'
       : 'La fijó panel-pedidos al recibir la solicitud; no se cambia.';
+    if (!final && solicitanteFijo(e)) bloquearSolicitante();
     renderBanderas(e);
     renderOrigen(e);
     renderAprobacion(e);
@@ -749,7 +773,8 @@
     visitados = {};
     if (e) marcarTodosVisitados();   // un evento ya registrado está completo: todos los pasos como vistos
     mostrarPaso(1);
-    MODAL.open('evento-overlay', 'e-sol-nombre');
+    // Con el paso 1 de solo consulta (evento final, o de Pedidos para quien no es admin) el foco va al primer control habilitado.
+    MODAL.open('evento-overlay', $('e-sol-nombre').disabled ? null : 'e-sol-nombre');
   }
 
   function renderBanderas(e) {
@@ -783,7 +808,10 @@
       '<div><span class="ef-label">N° en Pedidos</span>' + esc(e.origen_numero ? 'SE-' + e.origen_numero : '—') + '</div>' +
       '<div><span class="ef-label">Enviada por</span>' + esc(e.enviado_por_nombre || '—') + '</div>' +
       '<div><span class="ef-label">Aprobada en Pedidos por</span>' + esc(e.aprobada_origen_por_nombre || '—') + (e.aprobada_origen_en ? ' · ' + esc(fmtDateTime(e.aprobada_origen_en)) : '') + '</div>' +
-      '<div><span class="ef-label">Llegó a Mercadeo</span>' + esc(fmtDateTime(e.creado_en)) + '</div></div>';
+      '<div><span class="ef-label">Llegó a Mercadeo</span>' + esc(fmtDateTime(e.creado_en)) + '</div></div>' +
+      (esFinal(e) ? '' : '<div class="ef-help" id="e-origen-nota" style="margin-top:10px">' + (esAdmin
+        ? '✏️ Los pasos 1 a 5 (solicitante, evento, objetivos y público, requerimientos y presupuesto) los diligenció el solicitante. Como administrador puedes corregirlos: cada cambio queda en el historial del evento y se verá en el PDF que consulta el solicitante.'
+        : '🔒 Los pasos 1 a 5 (solicitante, evento, objetivos y público, requerimientos y presupuesto) los diligenció el solicitante en Pedidos: aquí se consultan, no se cambian. Si hay que corregir algo, lo hace un administrador.') + '</div>');
   }
 
   // Sección 6 del formato: firmas / aprobación.

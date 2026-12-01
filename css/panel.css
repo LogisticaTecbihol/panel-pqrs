@@ -525,6 +525,9 @@ textarea.ef { resize: vertical; min-height: 80px; }
 .ev-ayuda { text-transform: none; font-weight: 400; color: #718096; letter-spacing: 0; }
 .ev-horas { display: flex; align-items: center; gap: 8px; }
 .ev-horas .ef { flex: 1; min-width: 0; }
+/* Campos de solo consulta del modal del evento (evento final, o datos del solicitante de Pedidos para quien no es admin):
+   sin esto un input deshabilitado se ve igual que uno editable. */
+#evento-overlay .ef:disabled { background: #f1f5f9; color: #4a5568; cursor: not-allowed; }
 .ev-checks { flex-direction: column; gap: 6px; }
 .ev-gasto { display: grid; grid-template-columns: 1fr 160px auto; gap: 8px; margin-bottom: 6px; align-items: center; }
 @media (max-width: 700px) { .ev-gasto { grid-template-columns: 1fr 110px auto; } }

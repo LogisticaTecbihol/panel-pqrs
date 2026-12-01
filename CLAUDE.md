@@ -583,6 +583,23 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
   Aviso al solicitante: tras cada cambio de estado / rechazo / respuesta la interfaz llama a `notificar-evento-solicitante`
   (`verify_jwt=true`, exige módulo `mercadeo`), que arma el aviso desde la BD y lo reenvía a `solicitud-evento-aviso` de pedidos
   (`PEDIDOS_EVENTO_AVISO_URL` opcional). Si falla, el cambio ya quedó guardado y solo se informa.
+- **Lo que diligenció el solicitante de Pedidos solo lo corrige un admin** (migración 0048, aplicada el 2026-12-01): antes, en un evento de `panel_pedidos` solo
+  eran fijos los datos de origen y `fecha_radicacion` (`trg_origen`); cualquiera que gestiona Mercadeo cambiaba el resto (pasó con EV-6, EV-7 y EV-9: fecha límite
+  y presupuesto/desglose, sin observación del solicitante) y el PDF del solicitante lo mostraba como suyo. Ahora el trigger `trg_solicitante`
+  (`mercadeo_eventos_datos_solicitante()`, BEFORE UPDATE; se llama así para dispararse DESPUÉS de `trg_reglas` y comparar valores ya normalizados) rechaza
+  cualquier cambio a las columnas de los pasos 1 a 5 (Solicitante, Evento, Objetivos y público, Requerimientos, Presupuesto: la lista vive en la función y en
+  `CAMPOS_SOLICITANTE` de `eventos.js`; **si se agrega una columna a esas secciones, agregarla en los dos**) con un mensaje que nombra los campos. Sin ERRCODE 42501
+  a propósito: `errMsg()` lo cambiaría por «No tienes permiso…». Pasan: el **admin** (decisión del usuario: tras aprobar, el solicitante ya no edita en Pedidos y
+  sin esa salida un error quedaría para siempre; queda en la bitácora `cambio_datos`), el puente y el SQL sin sesión, y los eventos `panel_mercadeo`. Mercadeo
+  sigue gestionando estado, motivos, base de datos de asistentes, checklist, fotos, adjuntos, asistentes, comentarios y respuestas. Interfaz (`eventos.js`:
+  `solicitanteFijo`, `bloquearSolicitante`): para quien no es admin los pasos 1 a 5 quedan deshabilitados (fondo gris, `#evento-overlay .ef:disabled`),
+  `diferencias()` nunca los envía, `revisar()`/`renderPasos()` no los validan, y el recuadro «📥 Solicitud desde Pedidos» lo explica (al admin le dice que
+  puede corregir). Las ediciones viejas de EV-6/7/9 NO se revirtieron (el desglose original de EV-9 no se puede recuperar: la bitácora solo anota que cambió).
+  Probado en SQL en una transacción revertida (Diana y Laura bloqueadas por campo, mismos valores con otro formato pasan, estado y base de datos pasan,
+  `fecha_radicacion` sigue fija en silencio, admin y sin sesión corrigen con bitácora, evento propio editable, evento cancelado con su mensaje de siempre) y
+  otra vez contra producción tras aplicarla; la interfaz con un arnés de navegador y un Supabase simulado (Mercadeo: guardar sin cambios, campo forzado no viaja,
+  Realizado y Aprobada envían solo el estado y siembran el checklist; Admin corrige; evento digitado aquí editable; cancelado; móvil). **No probado con las
+  sesiones reales** de Laura/Diana ni del admin. Con el frontend viejo (antes de publicar) un no-admin que edite un dato del solicitante recibe el error.
 - **Empresas adicionales** (migración 0032): además de las 5 del holding, un evento puede ser de `CHIA_ABAGO` («Chía Abagó»),
   `TECBIHOL` («Tecbihol») u `OTROS`. Con `OTROS` el nombre escrito va en `mercadeo_eventos.empresa_otra` (3–100 car.; el CHECK
   `mercadeo_eventos_empresa_otra_check` lo exige solo con `OTROS` y el trigger `mercadeo_eventos_reglas` lo normaliza). La función
