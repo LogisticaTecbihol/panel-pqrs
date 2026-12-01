@@ -17,7 +17,7 @@
     comun: ['reintentar', 'limpiar', 'cerrar-modal'],
     'mercadeo.html': ['ley-resp', 'vista-compacta', 'plegar-aprobar', 'grupo-plegar', 'tarea-abrir', 'evento-pdf', 'adj-abrir', 'rechazo-cerrar'],
     'eventos.html': ['paso-ir', 'paso-ant', 'paso-sig', 'evento-abrir', 'evento-pdf', 'evento-impacto', 'impacto-cerrar',
-      'evento-asistentes', 'chk-adj-abrir', 'adj-abrir', 'motivo-cerrar'],
+      'evento-asistentes', 'chk-adj-abrir', 'adj-abrir', 'motivo-cerrar', 'foto-abrir', 'fotos-reintentar', 'cierre-volver'],
     'crm.html': ['tab', 'leads-limpiar', 'quitar-filtro-actividad', 'lead-ver', 'act-ver-leads', 'pr-ver'],
     'indicadores.html': ['preset', 'actualizar'],
   };

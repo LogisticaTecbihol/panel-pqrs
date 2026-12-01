@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mercadeo — Eventos</title>
-<link rel="stylesheet" href="../css/panel.css?v=20261125">
+<link rel="stylesheet" href="../css/panel.css?v=20261201">
 </head>
 <body data-modulo="mercadeo">
   <div class="header">
@@ -250,6 +250,11 @@
                 <label style="display:flex;align-items:center;gap:6px;font-size:0.86rem;padding:6px 0"><input type="checkbox" id="e-bd-na"> No aplica (el evento no recogió datos de asistentes)</label></div>
             </div>
           </div>
+          <div class="mk-box" id="e-fotos-box" style="margin-top:14px;display:none">
+            <h4>📷 Fotografías del evento</h4>
+            <div class="ef-help" id="e-fotos-ayuda" style="margin-bottom:10px"></div>
+            <div id="e-fotos"></div>
+          </div>
           <div class="mk-box" id="e-tarea-box" style="margin-top:14px;display:none"></div>
           <div class="mk-box" style="margin-top:16px">
             <h4>Adjuntos</h4>
@@ -283,7 +288,7 @@
       <div class="mftr">
         <div class="mk-actions" id="e-acciones"></div>
         <div class="mftr-btns">
-          <button class="btn-secondary btn-pdf" id="e-pdf" data-act="evento-pdf" style="display:none" title="Genera el PDF con todas las especificaciones de la solicitud (lo guardado), su estado y el checklist">📄 Ver PDF</button>
+          <button class="btn-secondary btn-pdf" id="e-pdf" data-act="evento-pdf" style="display:none" title="Genera el PDF con todas las especificaciones de la solicitud (lo guardado), su estado, el checklist y las fotografías del evento">📄 Ver PDF</button>
           <button class="btn-secondary btn-asis" id="e-asistentes" data-act="evento-asistentes" style="display:none" title="Registro de asistentes: digita la planilla de asistencia del evento">👥 Asistentes</button>
           <button class="btn-secondary" id="e-impacto" data-act="evento-impacto" style="display:none" title="Cruza el evento con las ventas de Pedidos: lo vendido antes y después, contra el resto de la empresa">📈 Impacto en ventas</button>
           <button class="btn-danger" id="e-eliminar" data-act="evento-eliminar" style="display:none">🗑 Eliminar</button>
@@ -308,6 +313,28 @@
         <div class="mftr-btns">
           <button class="btn-cancel" data-act="motivo-cerrar">Volver</button>
           <button class="btn-danger" id="m-confirmar" data-act="motivo-confirmar">Confirmar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ Modal: cerrar evento con fotografías de soporte (js/panel/eventos-fotos.js, migración 0047) ══ -->
+  <div class="overlay over" id="cierre-overlay" role="dialog" aria-modal="true" aria-labelledby="cierre-titulo">
+    <div class="modal-box" style="max-width:820px">
+      <div class="mhdr"><div><h2 id="cierre-titulo">🔒 Cerrar evento</h2><div class="meta" id="cierre-meta"></div></div>
+        <button class="btn-close" data-act="cierre-volver" aria-label="Volver sin cerrar">✕</button></div>
+      <div class="mbody">
+        <h3 class="ev-sec" style="margin-top:0">Fotografías del evento (soporte)</h3>
+        <div class="ef-help" style="margin-bottom:12px">Agrega las fotos que muestran que el evento se realizó: montaje, asistentes, material entregado… Salen en el
+          <strong>PDF del evento</strong> («Registro fotográfico»). Son internas de Mercadeo: no se envían a Pedidos.
+          <strong>Al cerrar, el evento y sus fotos ya no se pueden modificar.</strong></div>
+        <div id="cierre-fotos"></div>
+      </div>
+      <div class="mftr">
+        <span class="ef-help" id="cierre-resumen" aria-live="polite"></span>
+        <div class="mftr-btns">
+          <button class="btn-cancel" data-act="cierre-volver">Volver</button>
+          <button class="btn-confirm" id="cierre-confirmar" data-act="cierre-confirmar">🔒 Cerrar evento</button>
         </div>
       </div>
     </div>
@@ -396,11 +423,12 @@
   <script src="../js/shared/colombia-geo.js?v=20261025"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
-  <script src="../js/panel/eventos-pdf.js?v=20261030"></script>
+  <script src="../js/panel/eventos-pdf.js?v=20261201"></script>
   <script src="../js/panel/eventos-impacto.js?v=20261111"></script>
   <script src="../js/panel/eventos-asistentes.js?v=20261123b"></script>
+  <script src="../js/panel/eventos-fotos.js?v=20261201"></script>
   <script src="../js/panel/auth.js?v=20261123"></script>
-  <script src="../js/shared/solo-lectura.js?v=20261123"></script>
-  <script src="../js/panel/eventos.js?v=20261125"></script>
+  <script src="../js/shared/solo-lectura.js?v=20261201"></script>
+  <script src="../js/panel/eventos.js?v=20261201"></script>
 </body>
 </html>

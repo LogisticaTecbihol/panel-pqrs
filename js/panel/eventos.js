@@ -157,6 +157,7 @@
       renderAcciones(eventoById[editId]); cargarDetalle(editId);
       $('e-asistentes').style.display = EVENTO_ASISTENTES.disponible(eventoById[editId]) ? '' : 'none';
       pintarBdAsis(eventoById[editId]);
+      pintarFotos(eventoById[editId]);
     }
     return true;
   }
@@ -732,6 +733,8 @@
       $('e-bd-ayuda').textContent = 'El comercial debe entregar la base de datos de los asistentes en máximo 3 días hábiles tras el evento (plazo: ' + fmtDateOnly(plazoBD(e)) + '). Para cerrar el evento registra la fecha en que llegó, o márcala como «no aplica».';
       $('e-bd-fecha').disabled = final || $('e-bd-na').checked;
     }
+    EVENTO_FOTOS.soltar();   // otro evento: las fotos se vuelven a leer
+    pintarFotos(e);
     $('e-resp-box').style.display = e && e.origen === 'panel_pedidos' && !final ? '' : 'none';
     $('e-resp-txt').value = '';
     $('e-coment-txt').value = '';
@@ -889,7 +892,7 @@
       var aviso = e.extemporanea ? '\n\n⚠ Esta solicitud llegó con ' + e.dias_anticipacion + ' días de anticipación (la política pide ' + DIAS_MINIMOS + ').' : '';
       if (!confirm('¿Aprobar el evento «' + e.nombre + '»?\n\nSe creará sola una tarea tipo Evento en el Tablero con los materiales y la logística pedidos.' + aviso)) return;
     }
-    if (nuevo === 'cerrada' && !confirm('¿Cerrar el evento «' + e.nombre + '»? Un evento cerrado ya no se puede modificar.')) return;
+    // Cerrar no pide confirm(): se llega desde el diálogo de cierre (fotografías + «🔒 Cerrar evento»), que ya es la confirmación.
     var diff = diferencias(d);
     diff.estado = nuevo;
     if (extra) Object.keys(extra).forEach(function (k) { diff[k] = extra[k]; });
@@ -904,6 +907,7 @@
     // (Va después del aviso de éxito para que, si algo falla, el aviso de la falla sea el que se quede en pantalla.)
     if (e.estado === 'radicada' && CHK_ESTADOS.indexOf(nuevo) >= 0) await sembrarPedidoEnChecklist(id, Object.assign({}, e, diff));
     MODAL.close('motivo-overlay');
+    MODAL.close('cierre-overlay');
     MODAL.close('evento-overlay');
     avisarSolicitante(id, nuevo === 'rechazada' ? 'rechazo' : 'estado', origen);
     await cargar(false);
@@ -959,15 +963,69 @@
     return true;
   }
 
+  // ── Cerrar el evento: antes, las fotografías de soporte (js/panel/eventos-fotos.js, migración 0047) ──
+  // «🔒 Cerrar evento» ya no cierra de una: abre el diálogo #cierre-overlay, donde se suben las fotos y se confirma. Las fotos se guardan al
+  // instante (con el evento todavía Realizado, que es cuando la BD las acepta); el cierre las deja fijas. Cerrar sin fotos se permite, con aviso.
+  var cerrando = false;
+  function fotosVisibles(e) { return !!e && (e.estado === 'realizada' || e.estado === 'cerrada'); }
+  function pintarFotos(e) {
+    var ver = fotosVisibles(e);
+    $('e-fotos-box').style.display = ver ? '' : 'none';
+    if (!ver) { EVENTO_FOTOS.soltar(); return; }
+    $('e-fotos-ayuda').textContent = e.estado === 'cerrada'
+      ? 'Fotos de soporte registradas al cerrar el evento. Salen en el PDF del evento.'
+      : 'Fotos de soporte del evento realizado. También se agregan al pulsar «🔒 Cerrar evento». Salen en el PDF del evento y quedan fijas al cerrarlo.';
+    EVENTO_FOTOS.abrir({ sb: _sb, evento: e, onCambio: resumenCierre });
+  }
+  function resumenCierre(total, subiendo) {
+    var b = $('cierre-confirmar');
+    $('cierre-resumen').textContent = EVENTO_FOTOS.cargando() ? 'Cargando fotografías…'
+      : subiendo ? 'Subiendo ' + subiendo + (subiendo === 1 ? ' foto' : ' fotos') + '… espera a que termine para cerrar.'
+      : total ? total + (total === 1 ? ' foto lista' : ' fotos listas') + ' para el PDF.' : 'Sin fotografías todavía.';
+    if (!cerrando) b.disabled = subiendo > 0;
+  }
+  function abrirCierre() {
+    var e = eventoById[editId];
+    if (!e || e.estado !== 'realizada') return;
+    var d = leerForm();
+    if (!revisar(d)) return;
+    if (!d.bd_asistentes_fecha && !d.bd_no_aplica) {
+      showToast('Para cerrar el evento registra la fecha en que llegó la base de datos de asistentes, o márcala como «no aplica»', '#e74c3c');
+      return;
+    }
+    cerrando = false;
+    $('cierre-meta').textContent = refEv(e) + ' · ' + e.nombre;
+    $('cierre-confirmar').textContent = '🔒 Cerrar evento';
+    pintarFotos(e);
+    resumenCierre(EVENTO_FOTOS.total(), EVENTO_FOTOS.subiendo());
+    MODAL.open('cierre-overlay');
+  }
+  async function confirmarCierre() {
+    var e = eventoById[editId];
+    if (!e || cerrando) return;
+    if (EVENTO_FOTOS.subiendo() || EVENTO_FOTOS.cargando()) { showToast('Espera a que terminen de cargar las fotografías', '#e67e22'); return; }
+    var aviso = EVENTO_FOTOS.error()
+      ? 'No se pudieron cargar las fotografías del evento. ¿Cerrar el evento «' + e.nombre + '» de todas formas?'
+      : !EVENTO_FOTOS.total() ? '¿Cerrar el evento «' + e.nombre + '» sin fotografías de soporte?' : '';
+    if (aviso && !confirm(aviso + '\n\nUn evento cerrado ya no se puede modificar ni se le pueden agregar fotos.')) return;
+    cerrando = true;
+    var b = $('cierre-confirmar');
+    b.disabled = true; b.textContent = 'Cerrando…';
+    var ok = await cambiarEstado('cerrada');
+    cerrando = false;
+    if (!ok) { b.disabled = false; b.textContent = '🔒 Cerrar evento'; }
+  }
+
   async function eliminarEvento() {
     if (!editId || !esAdmin) return;
     var e = eventoById[editId];
-    if (!confirm('¿Eliminar definitivamente ' + (e ? refEv(e) + ' «' + e.nombre + '»' : 'el evento') + '? Se borran también sus comentarios, adjuntos e historial. Normalmente conviene cancelarlo en lugar de eliminarlo.')) return;
-    // Archivos del Storage del evento: los adjuntos generales y los de cada actividad del checklist (la BD solo borra las filas).
+    if (!confirm('¿Eliminar definitivamente ' + (e ? refEv(e) + ' «' + e.nombre + '»' : 'el evento') + '? Se borran también sus comentarios, adjuntos, fotografías e historial. Normalmente conviene cancelarlo en lugar de eliminarlo.')) return;
+    // Archivos del Storage del evento: los adjuntos generales, los de cada actividad del checklist y las fotografías (la BD solo borra las filas).
     var rutas = [];
     var rd = await Promise.all([
       _sb.from('mercadeo_evento_adjuntos').select('storage_path').eq('evento_id', editId),
       _sb.from('mercadeo_evento_checklist_adjuntos').select('storage_path').eq('evento_id', editId),
+      _sb.from('mercadeo_evento_fotos').select('storage_path').eq('evento_id', editId),
     ]);
     rd.forEach(function (r) { if (!r.error && r.data) r.data.forEach(function (a) { rutas.push(a.storage_path); }); });
     if (rutas.length) await _sb.storage.from('mercadeo-adjuntos').remove(rutas);
@@ -1406,6 +1464,7 @@
         return '💬 <strong>Observación ' + (d.como === 'aprobador' ? 'del aprobador' : 'del solicitante') + ':</strong> <span style="white-space:pre-wrap">' + esc(d.texto) + '</span>';
       case 'actividad': return '☑️ Actividad ' + ({ agregada: 'agregada', completada: 'completada ✔', reabierta: 'reabierta', eliminada: 'eliminada' }[d.accion] || esc(d.accion)) + ': ' + esc(d.texto);
       case 'asistente': return '👥 Asistente eliminado de la planilla: <strong>' + esc(d.nombre) + '</strong>';
+      case 'foto': return '📷 Eliminó una fotografía del evento: <strong>' + esc(d.nombre) + '</strong>' + (d.subida_por ? ' (la había subido ' + esc(d.subida_por) + ')' : '');
       case 'adjunto_agregado': return 'Adjuntó el archivo <strong>' + esc(d.nombre) + '</strong>' + (d.actividad ? ' a la actividad «' + esc(d.actividad) + '»' : '');
       case 'adjunto_eliminado': return 'Eliminó el adjunto <strong>' + esc(d.nombre) + '</strong>' + (d.actividad ? ' de la actividad «' + esc(d.actividad) + '»' : '');
       case 'tarea_creada': return '🗂️ Se creó la tarea <a href="mercadeo.html?tarea=' + encodeURIComponent(d.tarea_id) + '"><strong>#' + esc(d.tarea_id) + '</strong></a> en el Tablero';
@@ -1494,9 +1553,16 @@
     'adj-abrir': function (id, el) { abrirAdjunto(el.getAttribute('data-path')); },
     'adj-eliminar': function (id, el) { eliminarAdjunto(id, el.getAttribute('data-path')); },
   };
-  ['en_revision', 'aprobada', 'en_preparacion', 'realizada', 'cerrada'].forEach(function (est) {
+  ['en_revision', 'aprobada', 'en_preparacion', 'realizada'].forEach(function (est) {
     ACCIONES['est-' + est] = function () { cambiarEstado(est); };
   });
+  // Cerrar pasa antes por el diálogo de fotografías de soporte.
+  ACCIONES['est-cerrada'] = abrirCierre;
+  ACCIONES['cierre-confirmar'] = confirmarCierre;
+  ACCIONES['cierre-volver'] = function () { MODAL.close('cierre-overlay'); };
+  ACCIONES['foto-abrir'] = function (id, el) { EVENTO_FOTOS.verFoto(el.getAttribute('data-path')); };
+  ACCIONES['foto-eliminar'] = function (id) { EVENTO_FOTOS.eliminar(Number(id)); };
+  ACCIONES['fotos-reintentar'] = function () { EVENTO_FOTOS.recargar(); };
 
   document.addEventListener('click', function (e) {
     var el = e.target.closest ? e.target.closest('[data-act]') : null;
@@ -1541,7 +1607,9 @@
     this.value = '';
     cargarDetalle(editId);
   });
-  MODAL.onClose = function (id) { if (id === 'evento-overlay') { editId = null; orig = null; } };
+  EVENTO_FOTOS.montar($('e-fotos'));
+  EVENTO_FOTOS.montar($('cierre-fotos'));
+  MODAL.onClose = function (id) { if (id === 'evento-overlay') { editId = null; orig = null; EVENTO_FOTOS.soltar(); } };
 
   // Actualización en vivo entre las personas del equipo
   try {

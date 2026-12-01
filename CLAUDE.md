@@ -474,11 +474,32 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
     Migración **aplicada el 2026-11-23** (versión `eventos_asistentes`, con el MCP; tabla vacía, RLS y 4 policies, 2 triggers, RPC de conteo y el tipo `asistente` en la bitácora; sin advertencias
     nuevas del asesor de seguridad). **No probado contra el servidor real**: el modal con la sesión de un usuario real (el frontend se publica después de la migración; sin ella el botón
     abriría el modal pero la carga avisaría del error).
+- **Fotografías de soporte al cerrar** (migración 0047, dic-2026; `js/panel/eventos-fotos.js` + modal `#cierre-overlay` de `eventos.html`): «🔒 Cerrar evento» ya no cierra de una
+  (ni pide `confirm()`): valida el formulario y la base de datos de asistentes y abre el diálogo «Cerrar evento», con la galería de fotos, «📷 Agregar fotografías» (varias a la vez; en el
+  celular ofrece la cámara) y el botón que cierra. Cerrar sin fotos se permite, con aviso; el botón se deshabilita mientras suben. La misma galería sale en el paso 7 («📷 Fotografías del
+  evento», visible en Realizada y Cerrada). Las fotos salen en el **PDF** del evento, sección «Registro fotográfico del evento»: dos por fila, tres filas por hoja, ajustadas sin deformar,
+  con quién la subió y cuándo (también desde el Tablero, que usa el mismo `EVENTO_PDF.ver`).
+  - **Tabla** `mercadeo_evento_fotos`, APARTE de `mercadeo_evento_adjuntos` (esa la lee el puente `listar` y la ve el solicitante; las fotos no salen del panel). Bucket `mercadeo-adjuntos`, ruta
+    `evento_<id>/fotos/<ts>-<n>-<nombre>.jpg`. Trigger `mercadeo_evento_fotos_reglas`: solo se sube o borra con el evento **Realizada** (al cerrar quedan fijas; si vuelve a En preparación se
+    conservan pero no se tocan), la ruta debe estar en `evento_<id>/fotos/` y sin `..`, tope de **30 por evento**, sella `subido_por*`/`creado_en`. CHECK: solo `image/jpeg|png|webp`, ≤ 10 MB.
+    Sin UPDATE (es evidencia). RLS: ve el módulo `mercadeo`; sube y borra `user_can_manage_mercadeo()` (el Lector solo las ve y las abre). Bitácora: tipo nuevo `foto`, solo al ELIMINAR
+    (`accion`, `nombre`, `subida_por`); el puente filtra la bitácora por tipo, así que no le llega. Al borrar el evento, `eliminarEvento` borra también los objetos del Storage de sus fotos.
+  - **Reducción en el navegador**: antes de subir, cada foto pasa por `EVENTO_PDF.reducirImagen` (en `eventos-pdf.js`, compartida con el PDF): JPEG de máximo 1600 px, calidad 0,82, fondo
+    blanco, con la orientación EXIF ya aplicada (`<img>` la respeta). Una foto de celular de 4–8 MB queda en unos cientos de KB. Se aceptan originales de hasta 40 MB. El HEIC del iPhone no lo lee
+    Chrome/Windows: se rechaza con «usa JPG o PNG» (desde el iPhone, Safari ya entrega JPEG). Si la fila no se guarda, el archivo subido se borra. Para el PDF se vuelven a reducir a 1100 px
+    (calidad 0,72): 30 fotos ≈ 7 hojas y unos cientos de KB. Si la consulta de fotos falla, la galería avisa con «Reintentar», el cierre pide confirmar y el PDF sale igual diciéndolo.
+  - Probado en SQL con la migración y las pruebas en una transacción que termina en `RAISE EXCEPTION` (sello no falsificable, ruta ajena / con `..` / fuera de `fotos/`, PDF y > 10 MB por CHECK,
+    evento En preparación, UPDATE bloqueado, tope 30, Evelyn lee pero no escribe (RLS 42501), SST y `anon` sin acceso, Diana borra y queda la bitácora, cerrada congela alta y borrado, cascada por
+    evento abierto y cerrado). La interfaz con un arnés de navegador y un Supabase simulado (abrir el cierre sin y con base de datos, subir JPEG 4000×3000 → 1600×1200, PNG vertical, texto y
+    HEIC rechazados, botón deshabilitado durante la subida, eliminar, PDF con 3 y con 30 fotos revisado página por página, cerrar con fotos sin confirm extra, cerrar sin fotos cancelando y
+    aceptando, consulta de fotos caída, insert fallido con limpieza del archivo, tope de 30, Lector, móvil). Migración **aplicada el 2026-12-01** (versión `eventos_fotos`, con el MCP:
+    tabla vacía, RLS y 3 policies, 2 triggers, tipo `foto` en la bitácora; sin advertencias nuevas del asesor de seguridad). **No probado contra el servidor real**: subir fotos con una
+    sesión real hacia Storage, ni el PDF con fotos reales (el frontend se publica después de la migración).
 - **PDF de la solicitud** (`js/panel/eventos-pdf.js`: `EVENTO_PDF.solicitud` arma el documento y `EVENTO_PDF.ver` lo abre; ese archivo también guarda la ÚNICA copia de los
   catálogos `CAT` y `ESTADO_T`, que `eventos.js` usa): botón «📄 PDF» en cada fila de la lista de Eventos y «📄 Ver PDF» en el pie del modal, y en el **Tablero** el chip
   «📄 PDF» de cada tarjeta de tarea de evento y el botón «📄 Ver PDF del evento» en su detalle (`mercadeo.html` también carga jsPDF y `eventos-pdf.js`). Abre en una
   pestaña nueva (si el navegador la bloquea, se descarga) un PDF carta con TODAS las especificaciones guardadas del evento: estado y aprobaciones, las secciones 1–5 del
-  formato MC-ISO-FO01, archivos adjuntos y el checklist de actividades con su avance (sin las notas internas). Refleja lo guardado, no lo que se esté editando en el
+  formato MC-ISO-FO01, archivos adjuntos, el checklist de actividades con su avance (sin las notas internas) y, en Realizada/Cerrada, el registro fotográfico (migración 0047). Refleja lo guardado, no lo que se esté editando en el
   formulario. jsPDF 2.5.2 + autotable 3.8.4 (CDN, como SST); solo caracteres Latin-1: `L()` limpia emojis y comillas tipográficas de lo que escriben las personas.
 - **Columna «Por aprobar» del Tablero** (`mercadeo.js`, sin migración): las solicitudes con estado `radicada` / `en_revision` se ven en el Tablero desde que llegan, en una
   columna de SOLO LECTURA a la izquierda de «Recibido» (borde punteado, chip «⏳ Pendiente de aprobación»). NO son tareas: no se arrastran (las listas con `data-estado` son

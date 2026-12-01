@@ -1,6 +1,7 @@
 // PDF de una solicitud de evento (formato MC-ISO-FO01) para el módulo Eventos de Mercadeo: todas las especificaciones de la
 // solicitud (solicitante, evento, objetivos y público, requerimientos, presupuesto, archivos adjuntos), el estado y las
-// aprobaciones, y el checklist de actividades con su avance (sin las notas internas).
+// aprobaciones, el checklist de actividades con su avance (sin las notas internas) y el registro fotográfico del evento
+// (fotos de soporte que se agregan al cerrarlo, migración 0047).
 // Usa jsPDF 2.5.2 + jspdf-autotable 3.8.4 (las mismas que SST), cargadas con <script defer> en eventos.html. Solo caracteres de la
 // fuente estándar de jsPDF (Latin-1: admite tildes y ñ): lo escrito por las personas se limpia (sin emojis ni símbolos raros).
 var EVENTO_PDF = (function () {
@@ -47,9 +48,35 @@ var EVENTO_PDF = (function () {
     return l.length ? l.map(function (x) { return '- ' + x; }).join('\n') : '-';
   }
 
+  // Decodifica una imagen (Blob) y la dibuja reducida en un canvas: lado mayor <= `lado` px, fondo blanco (un PNG transparente no queda
+  // negro al pasarlo a JPEG). Con <img> el navegador ya aplica la orientación EXIF de las fotos del celular, así que el canvas sale derecho.
+  // Rechaza si el navegador no sabe leer el formato (p. ej. HEIC del iPhone en Chrome o Windows). La usan la subida de fotos y el PDF.
+  async function reducirImagen(blob, lado) {
+    var url = URL.createObjectURL(blob);
+    try {
+      var img = new Image();
+      img.src = url;
+      try { await img.decode(); } catch (_e) { throw new Error('el navegador no puede leer este formato de imagen (usa JPG o PNG)'); }
+      var w = img.naturalWidth, h = img.naturalHeight;
+      if (!w || !h) throw new Error('la imagen está vacía');
+      var k = Math.min(1, lado / Math.max(w, h));
+      var c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w * k));
+      c.height = Math.max(1, Math.round(h * k));
+      var g = c.getContext('2d');
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      return c;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
   // ctx = { e (fila de mercadeo_eventos), cat: { OBJETIVOS, CANALES, MATERIALES, LOGISTICA }, estado (texto), empresa (texto),
   //         checklist: [fila de mercadeo_evento_checklist], equipo: [{id,nombre}], adjuntos: [{nombre_original, tamano_bytes}],
-  //         generadoPor (texto), ahora (Date) }
+  //         fotos: [{ data (dataURL JPEG) | error (texto), w, h, nombre_original, subido_por_nombre, creado_en }] o null si no se
+  //         pudieron consultar (fotosError: texto), generadoPor (texto), ahora (Date) }
   function solicitud(ctx) {
     var JsPDF = window.jspdf && window.jspdf.jsPDF;
     if (!JsPDF) throw new Error('La librería de PDF aún no cargó. Intenta de nuevo en unos segundos.');
@@ -210,6 +237,42 @@ var EVENTO_PDF = (function () {
       y = doc.lastAutoTable.finalY + 6;
     }
 
+    // ── Registro fotográfico (fotos de soporte del evento realizado, migración 0047) ──
+    // Dos fotos por fila, cada una ajustada a su recuadro sin deformarla; debajo, quién la subió y cuándo.
+    var fotos = ctx.fotos || [];
+    if (e.estado === 'realizada' || e.estado === 'cerrada' || fotos.length) {
+      var GAP = 6, CW = (W - 2 * M - GAP) / 2, BH = 64, FILA = BH + 9;
+      if (y + 8 + FILA > H - 16) { doc.addPage(); y = 16; }   // el título no queda solo al final de una hoja
+      titulo('Registro fotográfico del evento' + (fotos.length ? '  (' + fotos.length + (fotos.length === 1 ? ' foto' : ' fotos') + ')' : ''));
+      y += 1.5;
+      if (ctx.fotosError || !fotos.length) {
+        doc.setFont('helvetica', 'italic'); doc.setFontSize(8.5); doc.setTextColor(120);
+        doc.text(ctx.fotosError ? 'No se pudieron consultar las fotografías: ' + L(ctx.fotosError) : 'Sin fotografías registradas.', M, y + 2);
+        y += 8; doc.setTextColor(30);
+      } else {
+        for (var k = 0; k < fotos.length; k++) {
+          var col = k % 2, f = fotos[k];
+          if (col === 0 && k > 0) y += FILA;
+          if (col === 0 && y + FILA > H - 16) { doc.addPage(); y = 16; }
+          var x = M + col * (CW + GAP);
+          if (f.data && f.w && f.h) {
+            var s = Math.min(CW / f.w, BH / f.h), iw = f.w * s, ih = f.h * s, ix = x + (CW - iw) / 2, iy = y + (BH - ih) / 2;
+            doc.addImage(f.data, 'JPEG', ix, iy, iw, ih, 'foto' + k);
+            doc.setDrawColor(200); doc.setLineWidth(0.2); doc.rect(ix, iy, iw, ih);
+          } else {
+            doc.setFillColor(245, 247, 250); doc.setDrawColor(210); doc.setLineWidth(0.2); doc.rect(x, y, CW, BH, 'FD');
+            doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(120);
+            doc.text(doc.splitTextToSize('No se pudo cargar esta foto' + (f.error ? ': ' + L(f.error) : ''), CW - 10), x + CW / 2, y + BH / 2, { align: 'center' });
+          }
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(90);
+          var pie = 'Foto ' + (k + 1) + (f.subido_por_nombre ? ' - subida por ' + L(f.subido_por_nombre) : '') + (f.creado_en ? ' el ' + fechaHora(f.creado_en) : '');
+          doc.text(doc.splitTextToSize(pie, CW)[0], x, y + BH + 4);
+          doc.setTextColor(30);
+        }
+        y += FILA + 2;
+      }
+    }
+
     // ── Pie de página en todas las hojas ──
     var n = doc.getNumberOfPages();
     for (var i = 1; i <= n; i++) {
@@ -227,10 +290,43 @@ var EVENTO_PDF = (function () {
   //       perfil (quien lo genera) }. Devuelve { equipo } para que quien llama lo reutilice; si algo falla, lanza el error.
   // Hay que llamarla DENTRO del clic: la pestaña se abre ya (así el navegador no la bloquea) y se llena cuando el PDF está listo;
   // si aun así la bloquea, el PDF se descarga.
+  // Descarga las fotos del evento (de a 3 a la vez) y las deja listas para el PDF: JPEG de máximo 1100 px, que se ve nítido en el recuadro
+  // y no infla el archivo. Una foto que falle no detiene las demás: sale en el PDF como «No se pudo cargar esta foto».
+  async function cargarFotos(sb, filas, progreso) {
+    var out = new Array(filas.length), sig = 0, hechas = 0;
+    async function trabajador() {
+      while (sig < filas.length) {
+        var i = sig++, f = filas[i];
+        var r = { nombre_original: f.nombre_original, subido_por_nombre: f.subido_por_nombre, creado_en: f.creado_en };
+        try {
+          var dl = await sb.storage.from('mercadeo-adjuntos').download(f.storage_path);
+          if (dl.error || !dl.data) throw dl.error || new Error('el archivo no llegó');
+          var c = await reducirImagen(dl.data, 1100);
+          r.data = c.toDataURL('image/jpeg', 0.72); r.w = c.width; r.h = c.height;
+        } catch (err) {
+          r.error = (err && err.message) || 'error desconocido';
+        }
+        out[i] = r;
+        hechas++;
+        if (progreso) progreso(hechas, filas.length);
+      }
+    }
+    var ps = [];
+    for (var k = 0; k < Math.min(3, filas.length); k++) ps.push(trabajador());
+    await Promise.all(ps);
+    return out;
+  }
+
+  function avisoPestana(w, txt) {
+    if (!w) return;
+    try { w.document.body.innerHTML = '<p style="font-family:sans-serif;padding:24px;color:#4a5568">' + txt + '</p>'; } catch (_e) { /* sin acceso a la pestaña */ }
+  }
+
   async function ver(o) {
     var w = window.open('', '_blank');
     if (w) {
-      try { w.document.title = 'PDF EV-' + o.id; w.document.body.innerHTML = '<p style="font-family:sans-serif;padding:24px;color:#4a5568">Generando el PDF…</p>'; } catch (_e) { /* sin acceso a la pestaña */ }
+      try { w.document.title = 'PDF EV-' + o.id; } catch (_e) { /* sin acceso a la pestaña */ }
+      avisoPestana(w, 'Generando el PDF…');
     }
     try {
       var sb = o.sb, id = o.id;
@@ -239,17 +335,24 @@ var EVENTO_PDF = (function () {
         sb.from('mercadeo_evento_checklist').select('*').eq('evento_id', id).order('id', { ascending: true }),
         sb.from('mercadeo_evento_adjuntos').select('nombre_original,tamano_bytes').eq('evento_id', id).order('id', { ascending: true }),
         o.equipo && o.equipo.length ? Promise.resolve({ data: o.equipo }) : sb.rpc('list_equipo_mercadeo'),
+        sb.from('mercadeo_evento_fotos').select('storage_path,nombre_original,subido_por_nombre,creado_en').eq('evento_id', id).order('id', { ascending: true }),
       ]);
       for (var i = 0; i < 3; i++) if (rs[i].error) throw rs[i].error;
       var e = rs[0].data;
       if (!e) throw new Error('El evento ya no existe o no tienes permiso para verlo');
       var equipo = rs[3].error || !rs[3].data ? (o.equipo || []) : rs[3].data;
+      // Si no se pueden consultar las fotos, el PDF sale igual y lo dice en su sección.
+      var fotos = [], fotosError = '';
+      if (rs[4].error) fotosError = errMsg(rs[4].error);
+      else if (rs[4].data && rs[4].data.length) {
+        fotos = await cargarFotos(sb, rs[4].data, function (n, total) { avisoPestana(w, 'Generando el PDF… cargando fotos (' + n + ' de ' + total + ')'); });
+      }
       var perfil = o.perfil || {};
       var doc = solicitud({
         e: e, cat: CAT,
         estado: ESTADO_T[e.estado] || e.estado,
         empresa: etiquetaEmpresa(e.empresa) + (e.empresa === 'OTROS' && e.empresa_otra ? ': ' + e.empresa_otra : ''),
-        checklist: rs[1].data, adjuntos: rs[2].data, equipo: equipo,
+        checklist: rs[1].data, adjuntos: rs[2].data, equipo: equipo, fotos: fotos, fotosError: fotosError,
         generadoPor: perfil.nombre || perfil.email || '', ahora: new Date(),
       });
       if (w) w.location.href = doc.output('bloburl');
@@ -266,5 +369,5 @@ var EVENTO_PDF = (function () {
     return 'Evento_EV-' + e.id + (base ? '_' + base : '') + '.pdf';
   }
 
-  return { solicitud: solicitud, ver: ver, nombreArchivo: nombreArchivo, CAT: CAT, ESTADO_T: ESTADO_T };
+  return { solicitud: solicitud, ver: ver, nombreArchivo: nombreArchivo, reducirImagen: reducirImagen, CAT: CAT, ESTADO_T: ESTADO_T };
 })();
