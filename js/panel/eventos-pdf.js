@@ -2,6 +2,9 @@
 // solicitud (solicitante, evento, objetivos y público, requerimientos, presupuesto, archivos adjuntos), el estado y las
 // aprobaciones, el checklist de actividades con su avance (sin las notas internas) y el registro fotográfico del evento
 // (fotos de soporte que se agregan al cerrarlo, migración 0047).
+// COPIA en panel-pedidos (js/eventos-pdf.js, Solicitudes de Eventos muestra el mismo PDF): los ayudantes de texto, `reducirImagen`,
+// `solicitud`, `avisoPestana` y `nombreArchivo` están copiados tal cual. Si cambias uno, cópialo allá; si `solicitud` empieza a usar otra
+// columna de mercadeo_eventos, agrégala también a COLS_PDF de la función `solicitud-evento-pedidos` (si no, en Pedidos saldría vacía).
 // Usa jsPDF 2.5.2 + jspdf-autotable 3.8.4 (las mismas que SST), cargadas con <script defer> en eventos.html. Solo caracteres de la
 // fuente estándar de jsPDF (Latin-1: admite tildes y ñ): lo escrito por las personas se limpia (sin emojis ni símbolos raros).
 var EVENTO_PDF = (function () {

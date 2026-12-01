@@ -23,6 +23,12 @@
 //               del módulo (estado 'cancelada' con el motivo) y la solicitud vuelve a aprobación; al
 //               aprobarse llega como evento NUEVO. Solo si Mercadeo aún no lo aprobó (radicada o
 //               en_revision); idempotente.
+//   pdf      -> lo que imprime el PDF del evento (js/panel/eventos-pdf.js) para que Pedidos arme el MISMO
+//               documento (copia en panel-pedidos: js/eventos-pdf.js): la fila del evento (lista blanca
+//               COLS_PDF), el checklist SIN notas, los nombres de sus responsables, los adjuntos y las fotos
+//               con URL firmada de lectura (10 min). Solo el evento de esa solicitud (id + origen_ref), en
+//               cualquier estado. Decisión del 2026-12-01: el PDF completo, con checklist y fotos, lo ven en
+//               Pedidos el solicitante, a nombre de quién se hizo y los aprobadores.
 //
 // Autenticación: header x-bridge-secret contra PEDIDOS_BRIDGE_SECRET (el mismo de
 // solicitud-mercadeo-pedidos). Desplegar con verify_jwt = false: lo que protege es el secreto.
@@ -233,6 +239,7 @@ serve(async (req) => {
       case 'listar': return await listar(admin, body)
       case 'retirar': return await retirar(admin, body)
       case 'observar': return await observar(admin, body)
+      case 'pdf': return await pdf(admin, body)
       default: throw new Rechazo(`action inválida: ${body?.action}`)
     }
   } catch (e) {
@@ -601,4 +608,84 @@ async function listar(admin: any, body: any) {
       .map((a: any) => ({ nombre: a.nombre_original, tamano: a.tamano_bytes })),
   }))
   return respuesta(200, { ok: true, eventos: salida })
+}
+
+// ── pdf ──────────────────────────────────────────────────────
+// Columnas del evento que imprime `EVENTO_PDF.solicitud` (js/panel/eventos-pdf.js). Si el PDF empieza a usar otra
+// columna, agrégala aquí; si no, en Pedidos esa parte saldría vacía.
+const COLS_PDF = 'id, estado, nombre, empresa, empresa_otra, origen, origen_numero, enviado_por_nombre, fecha_radicacion, ' +
+  'dias_anticipacion, extemporanea, aprobada_origen_por_nombre, aprobada_origen_en, aprobado_por_nombre, aprobado_en, ' +
+  'rechazado_por_nombre, rechazado_en, motivo_rechazo, cancelado_por_nombre, cancelado_en, motivo_cancelacion, realizado_en, ' +
+  'bd_asistentes_fecha, bd_no_aplica, cerrado_en, solicitante_nombre, solicitante_area, solicitante_correo, solicitante_telefono, ' +
+  'fecha_limite_aprobacion, descripcion, fecha_evento, hora_inicio, hora_fin, modalidad, lugar, lugar_municipio, lugar_departamento, ' +
+  'lugar_distribuidor, lugar_distribuidor_nit, lugar_finca, plataforma, objetivos, objetivos_otro, productos, publico_objetivo, ' +
+  'segmento_profesional, segmento_demografico, nivel_conocimiento, total_invitados, asistentes_presencial, asistentes_virtual, ' +
+  'canales, canales_otro, materiales, materiales_otro, logistica, logistica_otro, presupuesto_estimado, total_solicitado, desglose_gastos'
+const FOTO_URL_SEGUNDOS = 600
+
+async function pdf(admin: any, body: any) {
+  const requestId = uuid(body.request_id, 'request_id')
+  const eventoId = Number(body.evento_id)
+  if (!Number.isInteger(eventoId) || eventoId < 1) throw new Rechazo('evento_id inválido')
+
+  const t = await admin.from('mercadeo_eventos').select(COLS_PDF)
+    .eq('id', eventoId).eq('origen', 'panel_pedidos').eq('origen_ref', requestId).maybeSingle()
+  if (t.error) throw t.error
+  if (!t.data) throw new Rechazo('El evento ya no está en el módulo de Eventos de Mercadeo', 404)
+
+  const [chk, adj, fot] = await Promise.all([
+    // Sin `notas`: son internas de Mercadeo (el PDF de pqrs tampoco las imprime).
+    admin.from('mercadeo_evento_checklist').select('id, descripcion, hecha, responsable_id, fecha_limite, hecha_por_nombre, hecha_en')
+      .eq('evento_id', eventoId).order('id', { ascending: true }),
+    admin.from('mercadeo_evento_adjuntos').select('nombre_original, tamano_bytes').eq('evento_id', eventoId).order('id', { ascending: true }),
+    admin.from('mercadeo_evento_fotos').select('storage_path, nombre_original, subido_por_nombre, creado_en')
+      .eq('evento_id', eventoId).order('id', { ascending: true }),
+  ])
+  if (chk.error) throw chk.error
+  if (adj.error) throw adj.error
+
+  // Nombres de los responsables, con el mismo criterio que list_equipo_mercadeo() (lo que usa el PDF de pqrs): admin, o
+  // módulo 'mercadeo' sin rol 'lector'; nombre o, si está vacío, el correo. Solo se devuelven id y nombre.
+  const ids = [...new Set((chk.data || []).map((a: any) => a.responsable_id).filter(Boolean))]
+  let equipo: { id: string; nombre: string }[] = []
+  if (ids.length) {
+    const u = await admin.from('usuarios_pqrs').select('id, nombre, email, rol, modulos').in('id', ids)
+    if (u.error) console.error('solicitud-evento-pedidos (pdf): no se pudieron leer los responsables:', u.error.message)
+    else {
+      equipo = (u.data || [])
+        .filter((x: any) => x.rol === 'admin' || ((x.modulos || []).includes('mercadeo') && x.rol !== 'lector'))
+        .map((x: any) => ({ id: x.id, nombre: x.nombre !== null && x.nombre !== '' ? x.nombre : x.email }))
+    }
+  }
+
+  // Fotos del evento: URL firmada de lectura para que el navegador de Pedidos las descargue. Si fallan, el PDF sale igual y lo dice.
+  let fotos: { url: string | null; nombre_original: string; subido_por_nombre: string | null; creado_en: string }[] = []
+  let fotosError = ''
+  if (fot.error) {
+    console.error('solicitud-evento-pedidos (pdf): no se pudieron leer las fotos:', fot.error.message)
+    fotosError = 'error al consultarlas en Mercadeo'
+  } else if ((fot.data || []).length) {
+    const s = await admin.storage.from(BUCKET).createSignedUrls(fot.data.map((f: any) => f.storage_path), FOTO_URL_SEGUNDOS)
+    if (s.error) {
+      console.error('solicitud-evento-pedidos (pdf): no se pudieron firmar las fotos:', s.error.message)
+      fotosError = 'error al prepararlas en Mercadeo'
+    } else {
+      const porRuta = new Map<string, any>()
+      for (const d of s.data || []) porRuta.set(d.path, d)
+      fotos = fot.data.map((f: any) => {
+        const d = porRuta.get(f.storage_path)
+        return { url: d && !d.error ? d.signedUrl : null, nombre_original: f.nombre_original, subido_por_nombre: f.subido_por_nombre, creado_en: f.creado_en }
+      })
+    }
+  }
+
+  return respuesta(200, {
+    ok: true,
+    evento: t.data,
+    checklist: chk.data || [],
+    equipo,
+    adjuntos: adj.data || [],
+    fotos,
+    fotos_error: fotosError,
+  })
 }

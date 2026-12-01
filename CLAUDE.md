@@ -419,7 +419,8 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
   canal, material y logística pedidos (y sus «Otros»), con `origen_clave` para no repetirlas. El trigger `mercadeo_evento_checklist_reglas` solo deja escribir con el
   evento En revisión / Aprobada / En preparación / Realizada y sella quién creó y quién/cuándo marcó «hecha»; la bitácora del evento registra el tipo `actividad`
   (agregada a mano, completada, reabierta, eliminada). La función puente `listar` entrega solo el AVANCE (`actividades_total` / `actividades_hechas`) para
-  mostrárselo al solicitante en Pedidos; las notas y los responsables no salen de aquí.
+  mostrárselo al solicitante en Pedidos. Las actividades con su responsable, fecha límite y quién la marcó salen SOLO por la acción `pdf` del puente (el PDF del evento en Pedidos,
+  decisión del 2026-12-01; ver «PDF de la solicitud»); las notas nunca salen de aquí.
   - **Lo pedido por el solicitante no se pierde** (nov-2026, sin migración; `eventos.js`: `sugerenciasChk`, `pedidoChkHtml`, `sembrarPedidoEnChecklist`): lo que el solicitante marcó
     en Pedidos (canales, materiales, logística y sus «Otros»; Pedidos no tiene otro campo de «actividades») ya no depende de acordarse de «Sugerir desde lo solicitado». (1) El paso 6
     abre con el panel **«Lo que pidió el solicitante»**: cada ítem con su situación en el checklist (Sin actividad / En el checklist / ✔ Hecha), «➕ Al checklist» por ítem y
@@ -480,7 +481,8 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
   celular ofrece la cámara) y el botón que cierra. Cerrar sin fotos se permite, con aviso; el botón se deshabilita mientras suben. La misma galería sale en el paso 7 («📷 Fotografías del
   evento», visible en Realizada y Cerrada). Las fotos salen en el **PDF** del evento, sección «Registro fotográfico del evento»: dos por fila, tres filas por hoja, ajustadas sin deformar,
   con quién la subió y cuándo (también desde el Tablero, que usa el mismo `EVENTO_PDF.ver`).
-  - **Tabla** `mercadeo_evento_fotos`, APARTE de `mercadeo_evento_adjuntos` (esa la lee el puente `listar` y la ve el solicitante; las fotos no salen del panel). Bucket `mercadeo-adjuntos`, ruta
+  - **Tabla** `mercadeo_evento_fotos`, APARTE de `mercadeo_evento_adjuntos` (esa la lee el puente `listar` y la ve el solicitante). Las fotos solo salen del panel dentro del PDF del evento: la
+    acción `pdf` del puente las entrega con URL firmada de 10 min para que Pedidos arme el mismo PDF (decisión del 2026-12-01). Bucket `mercadeo-adjuntos`, ruta
     `evento_<id>/fotos/<ts>-<n>-<nombre>.jpg`. Trigger `mercadeo_evento_fotos_reglas`: solo se sube o borra con el evento **Realizada** (al cerrar quedan fijas; si vuelve a En preparación se
     conservan pero no se tocan), la ruta debe estar en `evento_<id>/fotos/` y sin `..`, tope de **30 por evento**, sella `subido_por*`/`creado_en`. CHECK: solo `image/jpeg|png|webp`, ≤ 10 MB.
     Sin UPDATE (es evidencia). RLS: ve el módulo `mercadeo`; sube y borra `user_can_manage_mercadeo()` (el Lector solo las ve y las abre). Bitácora: tipo nuevo `foto`, solo al ELIMINAR
@@ -502,6 +504,13 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
   pestaña nueva (si el navegador la bloquea, se descarga) un PDF carta con TODAS las especificaciones guardadas del evento: estado y aprobaciones, las secciones 1–5 del
   formato MC-ISO-FO01, archivos adjuntos, el checklist de actividades con su avance (sin las notas internas) y, en Realizada/Cerrada, el registro fotográfico (migración 0047). Refleja lo guardado, no lo que se esté editando en el
   formulario. jsPDF 2.5.2 + autotable 3.8.4 (CDN, como SST); solo caracteres Latin-1: `L()` limpia emojis y comillas tipográficas de lo que escriben las personas.
+  - **El mismo PDF en panel-pedidos** (dic-2026, sin migración): Solicitudes de Eventos (`solicitudes-eventos.html`) muestra este PDF al solicitante, a nombre de quién se hizo y a los aprobadores
+    de una solicitud que ya llegó aquí (cualquier estado). Pedidos tiene una COPIA (`js/eventos-pdf.js` de ese repo) con los ayudantes de texto, `reducirImagen`, `solicitud`, `avisoPestana` y
+    `nombreArchivo` copiados tal cual (comprobado: mismos bytes); solo cambia cómo llegan los datos. **Si cambias el PDF aquí, copia el cambio allá.** Los datos los da la acción `pdf` de
+    `solicitud-evento-pedidos` (solo con el secreto del puente; la llama la función `solicitud-evento` de Pedidos, que comprueba el permiso): busca el evento por `id` **y** `origen_ref`, devuelve
+    la fila con la lista blanca `COLS_PDF` (**si `solicitud` usa otra columna de `mercadeo_eventos`, agrégala ahí**; si no, en Pedidos sale vacía), el checklist sin `notas`, solo `{id, nombre}` de los
+    responsables (mismo criterio que `list_equipo_mercadeo()`), los adjuntos y las fotos con URL firmada de lectura de 10 min. No entrega la evidencia de cada actividad (0041) ni los asistentes (0042).
+    Desplegar `solicitud-evento-pedidos` ANTES que `solicitud-evento` de Pedidos (si no, Pedidos responde «Mercadeo todavía no tiene habilitado el PDF del evento»).
 - **Columna «Por aprobar» del Tablero** (`mercadeo.js`, sin migración): las solicitudes con estado `radicada` / `en_revision` se ven en el Tablero desde que llegan, en una
   columna de SOLO LECTURA a la izquierda de «Recibido» (borde punteado, chip «⏳ Pendiente de aprobación»). NO son tareas: no se arrastran (las listas con `data-estado` son
   las únicas que reciben), no tienen responsable ni color, y no cuentan en Indicadores / CRM > Indicadores ni en «Tareas abiertas»; solo suman a la tarjeta-resumen «Eventos por
@@ -565,7 +574,7 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
   próximos 30 días, Oportunidad del mes (≥ 15 días) y Retorno de la base de datos (entregada en ≤ 3 días hábiles tras el evento,
   últimos 90 días; «no aplica» no cuenta). Cada evento realizado sin base de datos y con plazo vencido se marca en la lista.
 - **Desde panel-pedidos** (mismo patrón que «Solicitudes desde panel-pedidos»): Edge Function `solicitud-evento-pedidos`
-  (`verify_jwt=false`, secreto `PEDIDOS_BRIDGE_SECRET`; acciones `preparar`, `crear`, `firmar`, `listar`, `observar`, `retirar`),
+  (`verify_jwt=false`, secreto `PEDIDOS_BRIDGE_SECRET`; acciones `preparar`, `crear`, `firmar`, `listar`, `observar`, `retirar`, `pdf`),
   llamada SOLO por la función `solicitud-evento` de panel-pedidos tras la aprobación previa allá; `crear` es idempotente por
   `origen_ref` (índice único parcial que no cuenta rechazadas ni canceladas: el solicitante corrige y reenvía → evento NUEVO).
   Un evento de Pedidos solo se puede `retirar` mientras sea `radicada`/`en_revision` (pasa a `cancelada` con el motivo y el nombre del
