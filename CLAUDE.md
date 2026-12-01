@@ -433,8 +433,8 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
     cerrada, sin ítems, móvil). No probado contra el servidor real.
   - **Adjuntos por actividad** (migración 0041, nov-2026): cada actividad lleva sus archivos de evidencia (flyer, fotos del montaje, cotizaciones…) con el botón «📎 Adjuntar
     archivos» (varios a la vez; 25 MB c/u, hasta 20 por actividad) y, por archivo, Abrir y 🗑. Tabla APARTE `mercadeo_evento_checklist_adjuntos` (no `mercadeo_evento_adjuntos`) a
-    propósito: esa la lee `listar` de `solicitud-evento-pedidos` y la imprime el PDF, y la evidencia interna no debe llegarle al solicitante; esta no sale del panel (ni
-    al puente, ni al PDF, que sigue mostrando solo el avance). Mismo bucket `mercadeo-adjuntos`, ruta `evento_<id>/actividad_<id>/<ts>-<n>-<nombre>`; sin cambios en las policies de
+    propósito: esa la lee `listar` de `solicitud-evento-pedidos` y la imprime el PDF, y la evidencia interna no debe llegarle al solicitante; esta no va al puente.
+    Desde dic-2026 el PDF de pqrs (solo el de pqrs) muestra su vista previa en «Evidencia de las actividades» (ver «Vista previa de los adjuntos»). Mismo bucket `mercadeo-adjuntos`, ruta `evento_<id>/actividad_<id>/<ts>-<n>-<nombre>`; sin cambios en las policies de
     Storage. El trigger `mercadeo_evento_chk_adj_reglas` (BEFORE INSERT/DELETE) saca `evento_id` de la actividad, sella `subido_por`/`subido_por_nombre`/`creado_en`, exige la
     misma ventana de estados del checklist (En revisión … Realizada), que la ruta empiece por `evento_<id>/` y no lleve `..`, y el tope de 20 por actividad; el CHECK de la fila
     limita el tamaño a 25 MB. RLS: el módulo `mercadeo` lee, sube y borra; NO hay UPDATE (ni policy ni GRANT: es evidencia, se borra y se vuelve a subir). La bitácora del evento
@@ -514,6 +514,11 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
     de 10 min (sin la ruta interna); **los usuarios de Pedidos ven la primera página de cada adjunto del evento, también los que subió Mercadeo**. Probado con un arnés de navegador (PDF con
     fuentes estándar, PDF real de 5 páginas, PNG, XLSX, con contraseña, dañado, > 20 MB, faltante, sin tipo MIME) en pqrs y en la copia de Pedidos con su CSP real, con la pestaña en segundo
     plano. No probado con archivos reales de Storage ni con la función desplegada.
+  - **Evidencia de las actividades** (dic-2026, pedido con EV-9, cuyos 4 archivos están en actividades del checklist y no en «Archivos adjuntos»): debajo de la tabla del
+    checklist, la misma vista previa de los archivos de `mercadeo_evento_checklist_adjuntos` (0041), agrupada por actividad en el orden del checklist («Actividad: … (N archivos)»).
+    Usa `cuadricula()` de `solicitud`, compartida con los adjuntos. **Solo en el PDF de pqrs**: la función solo dibuja la sección si recibe `ctx.vistasActividades`, y la acción `pdf`
+    del puente no entrega esa evidencia, así que el PDF de Pedidos no la muestra (se respeta la decisión de la 0041: es interna de Mercadeo). Si algún día debe verse en Pedidos, basta
+    con que el puente la entregue con URL firmada y que `ver` de Pedidos arme `vistasActividades`. Si la consulta falla, la sección lo dice. Probado con un arnés que reproduce EV-9.
   - **El mismo PDF en panel-pedidos** (dic-2026, sin migración): Solicitudes de Eventos (`solicitudes-eventos.html`) muestra este PDF al solicitante, a nombre de quién se hizo y a los aprobadores
     de una solicitud que ya llegó aquí (cualquier estado). Pedidos tiene una COPIA (`js/eventos-pdf.js` de ese repo) con los ayudantes de texto, `reducirImagen`, `solicitud`, `avisoPestana` y
     `nombreArchivo` copiados tal cual (comprobado: mismos bytes); solo cambia cómo llegan los datos. **Si cambias el PDF aquí, copia el cambio allá.** Los datos los da la acción `pdf` de
