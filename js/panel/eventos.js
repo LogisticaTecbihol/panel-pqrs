@@ -168,6 +168,7 @@
       renderAcciones(eventoById[editId]); cargarDetalle(editId);
       $('e-asistentes').style.display = EVENTO_ASISTENTES.disponible(eventoById[editId]) ? '' : 'none';
       pintarBdAsis(eventoById[editId]);
+      sincronizarBd(eventoById[editId]);
       pintarFotos(eventoById[editId]);
     }
     return true;
@@ -754,7 +755,7 @@
     $('e-bd-box').style.display = enBD ? '' : 'none';
     if (enBD) {
       pintarBdAsis(e);
-      $('e-bd-ayuda').textContent = 'El comercial debe entregar la base de datos de los asistentes en máximo 3 días hábiles tras el evento (plazo: ' + fmtDateOnly(plazoBD(e)) + '). Para cerrar el evento registra la fecha en que llegó, o márcala como «no aplica».';
+      $('e-bd-ayuda').textContent = 'El comercial debe entregar la base de datos de los asistentes en máximo 3 días hábiles tras el evento (plazo: ' + fmtDateOnly(plazoBD(e)) + '). Para cerrar el evento registra la fecha en que llegó, o márcala como «no aplica». Al digitar la planilla en «👥 Asistentes» la fecha se llena sola con el día del primer asistente registrado (se puede corregir).';
       $('e-bd-fecha').disabled = final || $('e-bd-na').checked;
     }
     EVENTO_FOTOS.soltar();   // otro evento: las fotos se vuelven a leer
@@ -1458,8 +1459,35 @@
         if (total) asisConteo[eventoId] = total; else delete asisConteo[eventoId];
         render();
         if (editId === eventoId && eventoById[eventoId]) pintarBdAsis(eventoById[eventoId]);
+        if (total) refrescarBd(eventoId);
       },
     });
+  }
+  // Con el evento Realizado y sin fecha de base de datos, registrar un asistente la llena sola en la BD (migración 0049: el día del primer
+  // asistente registrado desde el día del evento). Se relee solo ese dato para quitar el aviso de la lista y ponerlo en el formulario abierto.
+  async function refrescarBd(eventoId) {
+    var ev = eventoById[eventoId];
+    if (!ev || !bdPendiente(ev)) return;
+    var r = await _sb.from('mercadeo_eventos').select('bd_asistentes_fecha,bd_no_aplica').eq('id', eventoId).maybeSingle();
+    if (r.error || !r.data || eventoById[eventoId] !== ev) return;   // si falla, Realtime o la próxima carga lo traen
+    ev.bd_asistentes_fecha = r.data.bd_asistentes_fecha;
+    ev.bd_no_aplica = r.data.bd_no_aplica;
+    render();
+    sincronizarBd(ev);
+  }
+  // El formulario abierto se llenó con la fila de cuando se abrió: si la fecha de la base de datos cambió en la BD (la llenó el registro de
+  // asistentes u otra persona) y quien edita no tocó esos campos, se actualizan el formulario y `orig` (así «Guardar» no la manda de vuelta).
+  // Si los tocó, se respeta lo suyo: al guardar se envía su valor.
+  function sincronizarBd(e) {
+    if (!orig || !e || orig.id !== e.id || !MODAL.isOpen('evento-overlay')) return;
+    if ((orig.bd_asistentes_fecha || null) === (e.bd_asistentes_fecha || null) && !!orig.bd_no_aplica === !!e.bd_no_aplica) return;
+    var tocado = ($('e-bd-fecha').value || null) !== (orig.bd_asistentes_fecha || null) || $('e-bd-na').checked !== !!orig.bd_no_aplica;
+    if (tocado) return;
+    orig.bd_asistentes_fecha = e.bd_asistentes_fecha || null;
+    orig.bd_no_aplica = !!e.bd_no_aplica;
+    $('e-bd-fecha').value = e.bd_asistentes_fecha || '';
+    $('e-bd-na').checked = !!e.bd_no_aplica;
+    $('e-bd-fecha').disabled = esFinal(e) || !!e.bd_no_aplica;
   }
 
   function listaTxt(arr) { return (arr && arr.length) ? arr.map(esc).join(', ') : '—'; }

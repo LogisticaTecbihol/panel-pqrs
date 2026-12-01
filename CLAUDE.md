@@ -464,6 +464,18 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
     **la misma cédula no se repite dentro de un evento** (se compara sin puntos, guiones ni espacios, `cedula_clave`, con índice único parcial de respaldo; la misma cédula en otro evento sí
     se permite; sin cédula no hay control de repetidos); tope de 2000 por evento; `creado_por*` / `modificado_por*` los sella el servidor y «modificado por» solo cambia si algo cambió de
     verdad; `evento_id` no cambia nunca (se fija ANTES de las comprobaciones: la primera versión validaba contra el `evento_id` que mandara el navegador, lo destapó la prueba).
+  - **Fecha de la base de datos desde el registro** (migración 0049, **aplicada el 2026-12-01**, versión `eventos_bd_desde_asistentes`): si el evento está Realizado, sin
+    `bd_asistentes_fecha` y sin «no aplica», la fecha pasa a ser el día (Colombia) del primer asistente registrado desde el día del evento: al registrar
+    un asistente (`trg_asistentes_bd`, AFTER INSERT; nunca bloquea el registro: si falla, WARNING) y al marcar el evento Realizado (`trg_bd_asistentes`,
+    BEFORE UPDATE OF estado, corre antes de `trg_reglas`). Nunca pisa una fecha puesta ni «no aplica»; sigue editable; queda como `cambio_datos` en la
+    bitácora. Al aplicarla rellenó EV-5 (24 asistentes) y EV-6 (3) con 2026-11-30, a nombre de «Sistema» en la bitácora; por eso cuentan como entregadas
+    fuera de plazo en el KPI «Retorno de la base de datos» (decisión del usuario). `eventos.js` (`refrescarBd`, `sincronizarBd`) relee la fecha tras registrar un asistente y
+    la pone en el formulario abierto si quien edita no tocó esos campos (también tras la recarga automática, desde `cargar`). Probado en SQL en una transacción
+    revertida (10 casos) y la interfaz con un arnés de navegador y un Supabase simulado (formulario abierto: la fecha llega al formulario, «Guardar» no la
+    reenvía y «Cerrar» ya no pide la base de datos; fecha escrita a mano antes de registrar se respeta y se guarda; desde la lista sin formulario; relectura
+    caída sin error; evento Aprobado y «no aplica» sin relectura; evento con fecha futura; segundo asistente sin relectura; recarga con el formulario abierto). Tras aplicarla: triggers creados, las tres funciones
+    sin EXECUTE para `authenticated`/`anon` y sin advertencias nuevas del asesor de seguridad. **No probado con una sesión real**: registrar un asistente en un
+    evento Realizado sin fecha desde el panel publicado.
   - **Bitácora**: tipo nuevo `asistente`, solo al ELIMINAR a alguien (nombre, sin cédula: la bitácora sobrevive a la fila); las altas no se registran una por una. Al borrar el evento entero
     (cascada) no se anota nada. `evTexto` de `eventos.js` lo dibuja.
   - **RLS**: el módulo `mercadeo` (y admin) lee, inserta, edita y borra; SST sin el módulo y `anon` no ven nada (el RPC es `SECURITY INVOKER`, pasa por la RLS).
