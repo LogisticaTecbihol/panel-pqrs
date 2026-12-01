@@ -3,7 +3,8 @@
 // aprobaciones, el checklist de actividades con su avance (sin las notas internas) y el registro fotográfico del evento
 // (fotos de soporte que se agregan al cerrarlo, migración 0047).
 // COPIA en panel-pedidos (js/eventos-pdf.js, Solicitudes de Eventos muestra el mismo PDF): los ayudantes de texto, `reducirImagen`,
-// `solicitud`, `avisoPestana` y `nombreArchivo` están copiados tal cual. Si cambias uno, cópialo allá; si `solicitud` empieza a usar otra
+// el bloque «Vista previa de los archivos adjuntos» (de `PDFJS` a `prepararAdjuntos`), `solicitud`, `avisoPestana` y `nombreArchivo`
+// están copiados tal cual. Si cambias uno, cópialo allá; si `solicitud` empieza a usar otra
 // columna de mercadeo_eventos, agrégala también a COLS_PDF de la función `solicitud-evento-pedidos` (si no, en Pedidos saldría vacía).
 // Usa jsPDF 2.5.2 + jspdf-autotable 3.8.4 (las mismas que SST), cargadas con <script defer> en eventos.html. Solo caracteres de la
 // fuente estándar de jsPDF (Latin-1: admite tildes y ñ): lo escrito por las personas se limpia (sin emojis ni símbolos raros).
@@ -76,8 +77,115 @@ var EVENTO_PDF = (function () {
     }
   }
 
+  // ── Vista previa de los archivos adjuntos (facsímil en el PDF) ──
+  // Imagen: miniatura (la misma reducción de las fotos). PDF: su PRIMERA página, dibujada con pdf.js 3.11.174, que se carga solo si hay un
+  // PDF adjunto. Va con scripts normales y sin Web Worker (el worker se carga como script y pdf.js lo usa en la página): así no choca con la
+  // CSP de Pedidos. SIN eval (isEvalSupported: false): cierra CVE-2024-4367, un PDF malicioso no puede ejecutar código en el panel.
+  // Lo demás (Excel, Word, …) sale como ficha con el tipo de archivo. Nada de esto se guarda: se arma cada vez que se genera el PDF.
+  var PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+  var VISTA_MAX_BYTES = 20 * 1024 * 1024;   // un adjunto más pesado no se descarga solo para la vista previa
+  var VISTA_LADO = 900, VISTA_PLAZO_MS = 25000;
+  var pdfjsListo = null;
+
+  function extArchivo(nombre) { var m = /\.([a-z0-9]{1,5})$/i.exec(L(nombre)); return m ? m[1].toUpperCase() : ''; }
+  // 'imagen', 'pdf' u 'otro', por el tipo MIME o, si no viene, por la extensión.
+  function claseArchivo(nombre, mime) {
+    var ext = extArchivo(nombre).toLowerCase(), t = String(mime || '').toLowerCase();
+    if (t === 'application/pdf' || ext === 'pdf') return 'pdf';
+    if (/^image\/(jpeg|png|webp|gif|bmp)$/.test(t) || /^(jpe?g|png|webp|gif|bmp)$/.test(ext)) return 'imagen';
+    return 'otro';
+  }
+  function cargarScript(src) {
+    return new Promise(function (ok, ko) {
+      var s = document.createElement('script');
+      s.src = src; s.async = true;
+      s.onload = function () { ok(); };
+      s.onerror = function () { ko(new Error('no cargó el lector de PDF')); };
+      document.head.appendChild(s);
+    });
+  }
+  function cargarPdfjs() {
+    if (!pdfjsListo) {
+      pdfjsListo = cargarScript(PDFJS + 'pdf.min.js')
+        .then(function () { return cargarScript(PDFJS + 'pdf.worker.min.js'); })
+        .then(function () {
+          var lib = window.pdfjsLib;
+          if (!lib || !window.pdfjsWorker) throw new Error('no cargó el lector de PDF');
+          lib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
+          return lib;
+        })
+        .catch(function (err) { pdfjsListo = null; throw err; });
+    }
+    return pdfjsListo;
+  }
+  function conPlazo(p, ms) {
+    return Promise.race([p, new Promise(function (_ok, ko) { setTimeout(function () { ko(new Error('tardó demasiado')); }, ms); })]);
+  }
+  async function primeraPagina(blob, lado) {
+    var lib = await cargarPdfjs();
+    var tarea = lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false, disableAutoFetch: true, disableStream: true, disableRange: true });
+    try {
+      var doc = await tarea.promise;
+      var pag = await doc.getPage(1);
+      var v1 = pag.getViewport({ scale: 1 });
+      var v = pag.getViewport({ scale: lado / Math.max(v1.width, v1.height) });
+      var c = document.createElement('canvas');
+      c.width = Math.max(1, Math.ceil(v.width));
+      c.height = Math.max(1, Math.ceil(v.height));
+      var g = c.getContext('2d');
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, c.width, c.height);
+      // intent 'print': pdf.js dibuja sin requestAnimationFrame. El PDF se abre en una pestaña nueva y esta queda en segundo plano, donde el
+      // navegador pausa requestAnimationFrame: con el modo normal la vista previa se quedaba colgada hasta el plazo.
+      await pag.render({ canvasContext: g, viewport: v, intent: 'print' }).promise;
+      return { canvas: c, paginas: doc.numPages };
+    } catch (err) {
+      if (err && err.name === 'PasswordException') throw new Error('protegido con contraseña');
+      if (err && err.name === 'InvalidPDFException') throw new Error('el PDF está dañado');
+      throw err;
+    } finally {
+      tarea.destroy();
+    }
+  }
+  // Facsímil de un adjunto ya descargado: { data (dataURL JPEG), w, h, paginas? }. Lanza si no se puede leer.
+  async function vistaAdjunto(blob, nombre, mime) {
+    if (claseArchivo(nombre, mime) === 'imagen') {
+      var ci = await reducirImagen(blob, VISTA_LADO);
+      return { data: ci.toDataURL('image/jpeg', 0.75), w: ci.width, h: ci.height };
+    }
+    var r = await conPlazo(primeraPagina(blob, VISTA_LADO), VISTA_PLAZO_MS);
+    return { data: r.canvas.toDataURL('image/jpeg', 0.75), w: r.canvas.width, h: r.canvas.height, paginas: r.paginas };
+  }
+  // Prepara la vista previa de cada adjunto (de a 2 a la vez). `bajar(fila)` devuelve el Blob del archivo (cada panel lo trae a su manera).
+  // Cada resultado lleva nombre, tamaño, extensión y, o bien el facsímil (data, w, h, paginas), o bien `aviso` con por qué no lo hay.
+  async function prepararAdjuntos(filas, bajar, progreso) {
+    var out = new Array(filas.length), sig = 0, hechas = 0;
+    async function trabajador() {
+      while (sig < filas.length) {
+        var i = sig++, a = filas[i];
+        var r = { nombre_original: a.nombre_original, tamano_bytes: a.tamano_bytes, ext: extArchivo(a.nombre_original) };
+        var clase = claseArchivo(a.nombre_original, a.tipo_mime);
+        try {
+          if (clase === 'otro') r.aviso = 'Sin vista previa para este tipo de archivo';
+          else if ((a.tamano_bytes || 0) > VISTA_MAX_BYTES) r.aviso = 'Archivo muy pesado para la vista previa';
+          else Object.assign(r, await vistaAdjunto(await bajar(a), a.nombre_original, a.tipo_mime));
+        } catch (err) {
+          r.aviso = 'No se pudo mostrar: ' + ((err && err.message) || 'error desconocido');
+        }
+        out[i] = r;
+        hechas++;
+        if (progreso) progreso(hechas, filas.length);
+      }
+    }
+    var ps = [];
+    for (var k = 0; k < Math.min(2, filas.length); k++) ps.push(trabajador());
+    await Promise.all(ps);
+    return out;
+  }
+
   // ctx = { e (fila de mercadeo_eventos), cat: { OBJETIVOS, CANALES, MATERIALES, LOGISTICA }, estado (texto), empresa (texto),
   //         checklist: [fila de mercadeo_evento_checklist], equipo: [{id,nombre}], adjuntos: [{nombre_original, tamano_bytes}],
+  //         vistasAdjuntos: [resultado de prepararAdjuntos] (facsímiles; vacío si no hay adjuntos),
   //         fotos: [{ data (dataURL JPEG) | error (texto), w, h, nombre_original, subido_por_nombre, creado_en }] o null si no se
   //         pudieron consultar (fotosError: texto), generadoPor (texto), ahora (Date) }
   function solicitud(ctx) {
@@ -218,6 +326,41 @@ var EVENTO_PDF = (function () {
     // ── Archivos adjuntos ──
     var ad = ctx.adjuntos || [];
     seccion('Archivos adjuntos', [['Archivos', ad.length ? ad.map(function (a) { return '- ' + L(a.nombre_original || 'archivo') + ' (' + tam(a.tamano_bytes) + ')'; }).join('\n') : 'Sin archivos']]);
+    // Facsímil de cada adjunto, tres por fila: la imagen o la primera página del PDF ajustada a su recuadro; si no hay vista previa, una
+    // ficha con el tipo de archivo y el motivo. Debajo, el nombre y «tipo · páginas · tamaño».
+    var vistas = ctx.vistasAdjuntos || [];
+    if (vistas.length) {
+      var G3 = 5, CW3 = (W - 2 * M - 2 * G3) / 3, BH3 = 70, FILA3 = BH3 + 11;
+      y -= 2;
+      doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(110);
+      if (y + 5 + FILA3 > H - 16) { doc.addPage(); y = 16; }
+      doc.text('Vista previa de los archivos (de los PDF, la primera página):', M, y + 2);
+      y += 5;
+      for (var q = 0; q < vistas.length; q++) {
+        var cq = q % 3, va = vistas[q];
+        if (cq === 0 && q > 0) y += FILA3;
+        if (cq === 0 && y + FILA3 > H - 16) { doc.addPage(); y = 16; }
+        var xq = M + cq * (CW3 + G3);
+        if (va.data && va.w && va.h) {
+          var sq = Math.min(CW3 / va.w, BH3 / va.h), iwq = va.w * sq, ihq = va.h * sq, ixq = xq + (CW3 - iwq) / 2, iyq = y + (BH3 - ihq) / 2;
+          doc.addImage(va.data, 'JPEG', ixq, iyq, iwq, ihq, 'adjunto' + q);
+          doc.setDrawColor(190); doc.setLineWidth(0.2); doc.rect(ixq, iyq, iwq, ihq);
+        } else {
+          doc.setFillColor(245, 247, 250); doc.setDrawColor(210); doc.setLineWidth(0.2); doc.rect(xq, y, CW3, BH3, 'FD');
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(AZUL[0], AZUL[1], AZUL[2]);
+          doc.text(va.ext || 'ARCHIVO', xq + CW3 / 2, y + BH3 / 2 - 2, { align: 'center' });
+          doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(120);
+          doc.text(doc.splitTextToSize(L(va.aviso || 'Sin vista previa'), CW3 - 8), xq + CW3 / 2, y + BH3 / 2 + 6, { align: 'center' });
+        }
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(50);
+        var nomq = doc.splitTextToSize(L(va.nombre_original || 'archivo'), CW3 - 4);
+        doc.text(nomq[0] + (nomq.length > 1 ? '...' : ''), xq, y + BH3 + 4);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(110);
+        doc.text([va.ext, va.paginas ? va.paginas + (va.paginas === 1 ? ' página' : ' páginas') : '', tam(va.tamano_bytes)].filter(Boolean).join(' - '), xq, y + BH3 + 7.5);
+      }
+      doc.setTextColor(30);
+      y += FILA3 + 4;
+    }
 
     // ── Checklist de actividades ──
     var chk = ctx.checklist || [], hechas = chk.filter(function (a) { return a.hecha; }).length;
@@ -288,11 +431,6 @@ var EVENTO_PDF = (function () {
     return doc;
   }
 
-  // Abre el PDF de un evento en una pestaña nueva. Lo usan Eventos y el Tablero.
-  // o = { sb (cliente Supabase), id (evento), evento (fila ya cargada, opcional), equipo (opcional, para los nombres de responsables),
-  //       perfil (quien lo genera) }. Devuelve { equipo } para que quien llama lo reutilice; si algo falla, lanza el error.
-  // Hay que llamarla DENTRO del clic: la pestaña se abre ya (así el navegador no la bloquea) y se llena cuando el PDF está listo;
-  // si aun así la bloquea, el PDF se descarga.
   // Descarga las fotos del evento (de a 3 a la vez) y las deja listas para el PDF: JPEG de máximo 1100 px, que se ve nítido en el recuadro
   // y no infla el archivo. Una foto que falle no detiene las demás: sale en el PDF como «No se pudo cargar esta foto».
   async function cargarFotos(sb, filas, progreso) {
@@ -325,6 +463,11 @@ var EVENTO_PDF = (function () {
     try { w.document.body.innerHTML = '<p style="font-family:sans-serif;padding:24px;color:#4a5568">' + txt + '</p>'; } catch (_e) { /* sin acceso a la pestaña */ }
   }
 
+  // Abre el PDF de un evento en una pestaña nueva. Lo usan Eventos y el Tablero.
+  // o = { sb (cliente Supabase), id (evento), evento (fila ya cargada, opcional), equipo (opcional, para los nombres de responsables),
+  //       perfil (quien lo genera) }. Devuelve { equipo } para que quien llama lo reutilice; si algo falla, lanza el error.
+  // Hay que llamarla DENTRO del clic: la pestaña se abre ya (así el navegador no la bloquea) y se llena cuando el PDF está listo;
+  // si aun así la bloquea, el PDF se descarga.
   async function ver(o) {
     var w = window.open('', '_blank');
     if (w) {
@@ -336,7 +479,7 @@ var EVENTO_PDF = (function () {
       var rs = await Promise.all([
         o.evento ? Promise.resolve({ data: o.evento }) : sb.from('mercadeo_eventos').select('*').eq('id', id).maybeSingle(),
         sb.from('mercadeo_evento_checklist').select('*').eq('evento_id', id).order('id', { ascending: true }),
-        sb.from('mercadeo_evento_adjuntos').select('nombre_original,tamano_bytes').eq('evento_id', id).order('id', { ascending: true }),
+        sb.from('mercadeo_evento_adjuntos').select('nombre_original,tamano_bytes,tipo_mime,storage_path').eq('evento_id', id).order('id', { ascending: true }),
         o.equipo && o.equipo.length ? Promise.resolve({ data: o.equipo }) : sb.rpc('list_equipo_mercadeo'),
         sb.from('mercadeo_evento_fotos').select('storage_path,nombre_original,subido_por_nombre,creado_en').eq('evento_id', id).order('id', { ascending: true }),
       ]);
@@ -350,12 +493,18 @@ var EVENTO_PDF = (function () {
       else if (rs[4].data && rs[4].data.length) {
         fotos = await cargarFotos(sb, rs[4].data, function (n, total) { avisoPestana(w, 'Generando el PDF… cargando fotos (' + n + ' de ' + total + ')'); });
       }
+      // Facsímil de los adjuntos (de Storage, con la sesión de quien genera el PDF).
+      var vistas = await prepararAdjuntos(rs[2].data || [], async function (a) {
+        var dl = await sb.storage.from('mercadeo-adjuntos').download(a.storage_path);
+        if (dl.error || !dl.data) throw new Error('el archivo no está en el almacenamiento');
+        return dl.data;
+      }, function (n, total) { avisoPestana(w, 'Generando el PDF… vista previa de los adjuntos (' + n + ' de ' + total + ')'); });
       var perfil = o.perfil || {};
       var doc = solicitud({
         e: e, cat: CAT,
         estado: ESTADO_T[e.estado] || e.estado,
         empresa: etiquetaEmpresa(e.empresa) + (e.empresa === 'OTROS' && e.empresa_otra ? ': ' + e.empresa_otra : ''),
-        checklist: rs[1].data, adjuntos: rs[2].data, equipo: equipo, fotos: fotos, fotosError: fotosError,
+        checklist: rs[1].data, adjuntos: rs[2].data, vistasAdjuntos: vistas, equipo: equipo, fotos: fotos, fotosError: fotosError,
         generadoPor: perfil.nombre || perfil.email || '', ahora: new Date(),
       });
       if (w) w.location.href = doc.output('bloburl');

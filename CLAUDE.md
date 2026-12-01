@@ -504,6 +504,16 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
   pestaña nueva (si el navegador la bloquea, se descarga) un PDF carta con TODAS las especificaciones guardadas del evento: estado y aprobaciones, las secciones 1–5 del
   formato MC-ISO-FO01, archivos adjuntos, el checklist de actividades con su avance (sin las notas internas) y, en Realizada/Cerrada, el registro fotográfico (migración 0047). Refleja lo guardado, no lo que se esté editando en el
   formulario. jsPDF 2.5.2 + autotable 3.8.4 (CDN, como SST); solo caracteres Latin-1: `L()` limpia emojis y comillas tipográficas de lo que escriben las personas.
+  - **Vista previa de los adjuntos** (dic-2026, sin migración; bloque `PDFJS` … `prepararAdjuntos` de `eventos-pdf.js`): bajo la lista de «Archivos adjuntos» (`mercadeo_evento_adjuntos`; no la
+    evidencia de cada actividad ni las fotos, que tienen su sección) sale un facsímil de cada archivo, tres por fila, con su nombre y «tipo - páginas - tamaño»: la imagen reducida, o la
+    PRIMERA página de los PDF, dibujada con **pdf.js 3.11.174** (cdn.jsdelivr.net, cargado solo si hay un PDF adjunto). Se carga con scripts normales y el worker como script (pdf.js usa
+    ese «worker falso» en la página y no crea un Web Worker: así funciona con la CSP de Pedidos); `isEvalSupported: false` cierra CVE-2024-4367 (un PDF malicioso no ejecuta código en el
+    panel); `intent: 'print'` porque el PDF se abre en una pestaña nueva y la del panel queda en segundo plano, donde el navegador pausa requestAnimationFrame y el modo normal se colgaba
+    hasta el plazo. Excel, Word y demás salen como ficha con el tipo («Sin vista previa para este tipo de archivo»); también hay ficha con el motivo si el PDF tiene contraseña, está dañado,
+    pesa más de 20 MB, tarda más de 25 s o ya no está en Storage. Nada se guarda: se arma cada vez. En Pedidos, la acción `pdf` del puente entrega cada adjunto con `tipo_mime` y URL firmada
+    de 10 min (sin la ruta interna); **los usuarios de Pedidos ven la primera página de cada adjunto del evento, también los que subió Mercadeo**. Probado con un arnés de navegador (PDF con
+    fuentes estándar, PDF real de 5 páginas, PNG, XLSX, con contraseña, dañado, > 20 MB, faltante, sin tipo MIME) en pqrs y en la copia de Pedidos con su CSP real, con la pestaña en segundo
+    plano. No probado con archivos reales de Storage ni con la función desplegada.
   - **El mismo PDF en panel-pedidos** (dic-2026, sin migración): Solicitudes de Eventos (`solicitudes-eventos.html`) muestra este PDF al solicitante, a nombre de quién se hizo y a los aprobadores
     de una solicitud que ya llegó aquí (cualquier estado). Pedidos tiene una COPIA (`js/eventos-pdf.js` de ese repo) con los ayudantes de texto, `reducirImagen`, `solicitud`, `avisoPestana` y
     `nombreArchivo` copiados tal cual (comprobado: mismos bytes); solo cambia cómo llegan los datos. **Si cambias el PDF aquí, copia el cambio allá.** Los datos los da la acción `pdf` de

@@ -637,7 +637,7 @@ async function pdf(admin: any, body: any) {
     // Sin `notas`: son internas de Mercadeo (el PDF de pqrs tampoco las imprime).
     admin.from('mercadeo_evento_checklist').select('id, descripcion, hecha, responsable_id, fecha_limite, hecha_por_nombre, hecha_en')
       .eq('evento_id', eventoId).order('id', { ascending: true }),
-    admin.from('mercadeo_evento_adjuntos').select('nombre_original, tamano_bytes').eq('evento_id', eventoId).order('id', { ascending: true }),
+    admin.from('mercadeo_evento_adjuntos').select('storage_path, nombre_original, tamano_bytes, tipo_mime').eq('evento_id', eventoId).order('id', { ascending: true }),
     admin.from('mercadeo_evento_fotos').select('storage_path, nombre_original, subido_por_nombre, creado_en')
       .eq('evento_id', eventoId).order('id', { ascending: true }),
   ])
@@ -679,12 +679,29 @@ async function pdf(admin: any, body: any) {
     }
   }
 
+  // Adjuntos: nombre, tamaño, tipo y URL firmada de lectura (10 min) para que el PDF de Pedidos dibuje su vista previa (la imagen o la
+  // primera página del PDF), igual que el de pqrs. Sin la ruta interna. Si no se pueden firmar, salen sin URL y el PDF lo dice en cada uno.
+  let adjuntos: { nombre_original: string; tamano_bytes: number | null; tipo_mime: string | null; url: string | null }[] =
+    (adj.data || []).map((a: any) => ({ nombre_original: a.nombre_original, tamano_bytes: a.tamano_bytes, tipo_mime: a.tipo_mime, url: null }))
+  if ((adj.data || []).length) {
+    const s = await admin.storage.from(BUCKET).createSignedUrls(adj.data.map((a: any) => a.storage_path), FOTO_URL_SEGUNDOS)
+    if (s.error) console.error('solicitud-evento-pedidos (pdf): no se pudieron firmar los adjuntos:', s.error.message)
+    else {
+      const porRuta = new Map<string, any>()
+      for (const d of s.data || []) porRuta.set(d.path, d)
+      adjuntos = adj.data.map((a: any) => {
+        const d = porRuta.get(a.storage_path)
+        return { nombre_original: a.nombre_original, tamano_bytes: a.tamano_bytes, tipo_mime: a.tipo_mime, url: d && !d.error ? d.signedUrl : null }
+      })
+    }
+  }
+
   return respuesta(200, {
     ok: true,
     evento: t.data,
     checklist: chk.data || [],
     equipo,
-    adjuntos: adj.data || [],
+    adjuntos,
     fotos,
     fotos_error: fotosError,
   })
