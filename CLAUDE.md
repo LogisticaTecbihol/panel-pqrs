@@ -184,13 +184,13 @@ mismo de Mercadeo/Eventos:
 - **Panel**: opción «CHÍA ABAGÓ» en los filtros de Empresa de `dashboard.html` y `encuestas.html`; el modal Editar de Encuestas usa
   `EMPRESAS_PQRS` (`supabase-client.js`: las 5 + `CHIA_ABAGO`). Las insignias de PQRS/Encuestas muestran `etiquetaEmpresa()`. `EMPRESAS`
   (lo que usa Mercadeo) NO cambia: allá Chía Abagó sigue siendo adicional (sin CRM, presupuesto ni «Todo el holding»).
-- **Falta en Google** (no se hace desde el repo): instalar en el Form `ingest-template.gs` con `EMPRESA_SIGLA = 'CHIA_ABAGO'`, la Script Property
-  `INGEST_SHARED_SECRET`, `crearTrigger` y `probarConexion`. Las respuestas recibidas antes se recuperan con `reenviar-respuestas-fallidas.gs`
-  (cambiar `REENVIO_DESDE` a la fecha de creación del Form). No se comparó el texto de sus preguntas con `QUESTION_TITLES` (el Form pide sesión de Google).
+- **En Google** (hecho por el usuario el 2026-12-01): `ingest-template.gs` con `EMPRESA_SIGLA = 'CHIA_ABAGO'`, la Script Property
+  `INGEST_SHARED_SECRET`, `crearTrigger` y `probarConexion` (creó la PQRS de prueba `PQRS-CHIA_ABAGO-000001`, borrada ese mismo día con SQL; el siguiente folio real vuelve a ser el 000001). Con `reenviar-respuestas-fallidas.gs`
+  (`REENVIO_DESDE = 2026-09-02`) llegaron las 4 encuestas que el Form ya tenía (9-sep a 20-oct, con su fecha real); no había PQRS reales.
 - Probado en SQL en una transacción revertida (folio y siguiente, PQRS + bitácora + encuesta de Chía Abagó; IAS/PARCELAR siguen su numeración;
   `TECBIHOL` y `OTROS` rechazados; `authenticated` no ejecuta el consecutivo). Interfaz con un arnés de navegador y un Supabase simulado
-  (dashboard con filtro, detalle, encuestas: lista, filtro, modal Editar e Indicadores). La función desplegada responde 401 sin secreto; **no se
-  probó un envío real del Form**.
+  (dashboard con filtro, detalle, encuestas: lista, filtro, modal Editar e Indicadores). La función desplegada responde 401 sin secreto; `probarConexion` y el reenvío funcionaron
+  contra producción. **El activador `onFormSubmit` no se ha visto funcionar todavía**: se confirma con la primera respuesta real del Form.
 
 ## Configuración pendiente tras clonar (secretos del Edge Function)
 
