@@ -69,7 +69,8 @@ Panel interno del holding con dos áreas:
 - Valores almacenados en códigos ASCII (`en_produccion`, `diseno`...) con mapa de
   etiquetas en el JS: una tilde en un CHECK ya causó un bug (migración 0008).
 - Empresas válidas (fijas, hardcodeadas en CHECK constraints y en el JS del
-  panel, no una tabla catálogo): `PARCELAR`, `GREEN`, `RESO`, `IASO`, `IAS`.
+  panel, no una tabla catálogo): `PARCELAR`, `GREEN`, `RESO`, `IASO`, `IAS`. PQRS y Encuestas aceptan además
+  `CHIA_ABAGO` (migración 0046, ver «Chía Abagó en PQRS»); Mercadeo la trata como empresa adicional (0032).
 
 ## Usuarios: editar rol y módulos (migración 0026)
 
@@ -172,6 +173,24 @@ información documentada = todo queda sellado por el servidor y en la bitácora.
 - Sin vista de conjunto todavía: no hay listado de acciones correctivas abiertas/vencidas por empresa (se consulta por PQRS o con SQL).
 - Probado en SQL en una transacción revertida (48 casos: sellos forjados, cada transición válida e inválida, plan, reabrir por no eficaz y por admin, permisos por rol y módulo,
   bitácora, borrado en cascada) y la interfaz en navegador con un Supabase simulado (pendiente, análisis, ejecución, verificación, cierre, lector, falla de consulta y móvil).
+
+## Chía Abagó en PQRS (migración 0046, aplicada el 2026-12-01)
+
+Chía Abagó tiene su propio Google Form, «Peticiones, Quejas y Reclamos / Encuestas de satisfacción CHI ABAGO» (creado el 2026-09-02,
+dueño soportepqr.agro). Antes el panel lo rechazaba («empresa_sigla inválida»). Ahora PQRS y Encuestas aceptan el código `CHIA_ABAGO`, el
+mismo de Mercadeo/Eventos:
+- **BD**: `pqrs_empresa_sigla_check`, `encuestas_satisfaccion_empresa_sigla_check` y `generar_consecutivo_pqrs` (folio `PQRS-CHIA_ABAGO-000001`).
+- **`ingest-formulario` v7**: `EMPRESAS_VALIDAS` la incluye.
+- **Panel**: opción «CHÍA ABAGÓ» en los filtros de Empresa de `dashboard.html` y `encuestas.html`; el modal Editar de Encuestas usa
+  `EMPRESAS_PQRS` (`supabase-client.js`: las 5 + `CHIA_ABAGO`). Las insignias de PQRS/Encuestas muestran `etiquetaEmpresa()`. `EMPRESAS`
+  (lo que usa Mercadeo) NO cambia: allá Chía Abagó sigue siendo adicional (sin CRM, presupuesto ni «Todo el holding»).
+- **Falta en Google** (no se hace desde el repo): instalar en el Form `ingest-template.gs` con `EMPRESA_SIGLA = 'CHIA_ABAGO'`, la Script Property
+  `INGEST_SHARED_SECRET`, `crearTrigger` y `probarConexion`. Las respuestas recibidas antes se recuperan con `reenviar-respuestas-fallidas.gs`
+  (cambiar `REENVIO_DESDE` a la fecha de creación del Form). No se comparó el texto de sus preguntas con `QUESTION_TITLES` (el Form pide sesión de Google).
+- Probado en SQL en una transacción revertida (folio y siguiente, PQRS + bitácora + encuesta de Chía Abagó; IAS/PARCELAR siguen su numeración;
+  `TECBIHOL` y `OTROS` rechazados; `authenticated` no ejecuta el consecutivo). Interfaz con un arnés de navegador y un Supabase simulado
+  (dashboard con filtro, detalle, encuestas: lista, filtro, modal Editar e Indicadores). La función desplegada responde 401 sin secreto; **no se
+  probó un envío real del Form**.
 
 ## Configuración pendiente tras clonar (secretos del Edge Function)
 

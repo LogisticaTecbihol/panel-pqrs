@@ -22,10 +22,10 @@ import { parse } from 'csv-parse/sync';
 import { createClient } from '@supabase/supabase-js';
 
 const [, , empresaSigla, csvPath] = process.argv;
-const EMPRESAS_VALIDAS = ['PARCELAR', 'GREEN', 'RESO', 'IASO', 'IAS'];
+const EMPRESAS_VALIDAS = ['PARCELAR', 'GREEN', 'RESO', 'IASO', 'IAS', 'CHIA_ABAGO'];
 
 if (!empresaSigla || !csvPath || !EMPRESAS_VALIDAS.includes(empresaSigla)) {
-  console.error('Uso: node importar_historico_pqrs.mjs <PARCELAR|GREEN|RESO|IASO|IAS> <ruta-al-csv>');
+  console.error('Uso: node importar_historico_pqrs.mjs <PARCELAR|GREEN|RESO|IASO|IAS|CHIA_ABAGO> <ruta-al-csv>');
   process.exit(1);
 }
 

@@ -17,7 +17,8 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'content-type, x-ingest-secret',
 }
 
-const EMPRESAS_VALIDAS = ['PARCELAR', 'GREEN', 'RESO', 'IASO', 'IAS']
+// Las 5 del holding + Chía Abagó, que tiene su propio Form de PQRS (migración 0046).
+const EMPRESAS_VALIDAS = ['PARCELAR', 'GREEN', 'RESO', 'IASO', 'IAS', 'CHIA_ABAGO']
 const TIPOS_SOLICITUD = ['Petición', 'Queja', 'Reclamo', 'Sugerencia']
 const AREAS = ['Produccion', 'Servicio al cliente', 'Ventas', 'Estado del producto', 'Logistica', 'Pos venta', 'Otro']
 const URGENCIAS = ['ALTO', 'MEDIO', 'BAJA']

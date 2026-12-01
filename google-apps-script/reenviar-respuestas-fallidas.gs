@@ -35,7 +35,7 @@ function procesarRespuestasFallidas(enviar) {
   // La plantilla trae GREEN por defecto: si este Form es de otra empresa y no se cambio,
   // el PQRS quedaria registrado en la empresa equivocada. Verificar ANTES de enviar.
   Logger.log('EMPRESA con la que se registrara en el panel: ' + EMPRESA_SIGLA +
-    '   (debe ser la de ESTE formulario: PARCELAR | GREEN | RESO | IASO | IAS)');
+    '   (debe ser la de ESTE formulario: PARCELAR | GREEN | RESO | IASO | IAS | CHIA_ABAGO)');
 
   respuestas.forEach(function (r) {
     var id = r.getId();

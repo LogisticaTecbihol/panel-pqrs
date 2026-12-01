@@ -162,7 +162,7 @@
     $('tbody').innerHTML = rows.map(function (r) {
       return '<tr>' +
         '<td>' + fmtDate(r.creado_en) + chipEditada(r) + '</td>' +
-        '<td><span class="sigla-badge sigla-' + r.empresa_sigla + '">' + r.empresa_sigla + '</span></td>' +
+        '<td><span class="sigla-badge sigla-' + r.empresa_sigla + '">' + escHtml(etiquetaEmpresa(r.empresa_sigla)) + '</span></td>' +
         '<td>' + escHtml(r.municipio) + '</td>' +
         '<td>' + escHtml(r.asesor_nombre || '') + '</td>' +
         '<td>' + escHtml(canalDe(r)) + '</td>' +
@@ -198,8 +198,8 @@
     if (!r || !esAdmin) return;
     editando = r;
     $('ee-meta').textContent = 'Respuesta del ' + fmtDate(r.creado_en) + ' · n.º ' + r.id;
-    $('ee-empresa').innerHTML = EMPRESAS.map(function (e) {
-      return '<option value="' + esc(e.sigla) + '"' + (e.sigla === r.empresa_sigla ? ' selected' : '') + '>' + esc(e.sigla) + '</option>';
+    $('ee-empresa').innerHTML = EMPRESAS_PQRS.map(function (s) {
+      return '<option value="' + esc(s) + '"' + (s === r.empresa_sigla ? ' selected' : '') + '>' + esc(etiquetaEmpresa(s)) + '</option>';
     }).join('');
     $('ee-municipio').value = r.municipio || '';
     $('ee-asesor').value = r.asesor_nombre || '';
@@ -448,7 +448,7 @@
         return '<span class="enc-chip">' + esc(CAMPO_CORTO[c]) + ' ' + esc(r[c]) + '</span>';
       }).join('');
       return '<tr><td>' + esc(fmtDate(r.creado_en)) + chipEditada(r) + '</td>' +
-        '<td><span class="sigla-badge sigla-' + esc(r.empresa_sigla) + '">' + esc(r.empresa_sigla) + '</span></td>' +
+        '<td><span class="sigla-badge sigla-' + esc(r.empresa_sigla) + '">' + esc(etiquetaEmpresa(r.empresa_sigla)) + '</span></td>' +
         '<td>' + esc(r.municipio) + '</td><td>' + esc(r.asesor_nombre || '') + '</td><td>' + esc(canalDe(r)) + '</td>' +
         '<td>' + chips + '</td><td class="ind-num">' + esc(r[GENERAL]) + '</td>' +
         '<td class="enc-coment">' + esc(r.comentarios_adicionales || '') + '</td></tr>';
@@ -490,7 +490,7 @@
     $('ind-resumen').innerHTML = cardTendencia(baseEmp, h) + cardDistribucion(cur);
     $('ind-dim').innerHTML = cardDimensiones(cur, prev);
     $('ind-seg').innerHTML =
-      cardSegmento('Por empresa', 'Empresa', rows, function (r) { return r.empresa_sigla; }, function (s) { return '<span class="sigla-badge sigla-' + esc(s) + '">' + esc(s) + '</span>'; }) +
+      cardSegmento('Por empresa', 'Empresa', rows, function (r) { return r.empresa_sigla; }, function (s) { return '<span class="sigla-badge sigla-' + esc(s) + '">' + esc(etiquetaEmpresa(s)) + '</span>'; }) +
       cardSegmento('Por canal de adquisición', 'Canal', rows, function (r) { return r.canal_adquisicion; }) +
       cardSegmento('Por asesor', 'Asesor', rows, function (r) { return (r.asesor_nombre || '').trim() || 'Sin asesor'; }) +
       cardSegmento('Por municipio', 'Municipio', rows, function (r) { return (r.municipio || '').trim() || 'Sin municipio'; });

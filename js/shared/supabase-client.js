@@ -68,6 +68,10 @@ var EMPRESAS_EXTRA = [
   { sigla: 'OTROS', nombre: 'Otros', etiqueta: 'OTROS' },
 ];
 
+// Empresas que reciben PQRS y Encuesta de Satisfacción (migración 0046): las 5 del holding + Chía Abagó, que tiene su
+// propio Google Form. Solo para las páginas de PQRS/Encuestas; Mercadeo sigue usando EMPRESAS (Chía Abagó es «adicional» allá).
+var EMPRESAS_PQRS = EMPRESAS.map(function (e) { return e.sigla; }).concat(['CHIA_ABAGO']);
+
 // Texto corto de una empresa para chips y filtros: la sigla del holding o la etiqueta de las adicionales.
 function etiquetaEmpresa(sigla) {
   var e = EMPRESAS_EXTRA.filter(function (x) { return x.sigla === sigla; })[0];

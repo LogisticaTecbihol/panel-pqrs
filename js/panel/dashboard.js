@@ -110,7 +110,7 @@
     tbody.innerHTML = rows.map(function (r) {
       return '<tr>' +
         '<td><strong>' + escHtml(r.folio) + '</strong></td>' +
-        '<td><span class="sigla-badge sigla-' + r.empresa_sigla + '">' + r.empresa_sigla + '</span></td>' +
+        '<td><span class="sigla-badge sigla-' + r.empresa_sigla + '">' + escHtml(etiquetaEmpresa(r.empresa_sigla)) + '</span></td>' +
         '<td>' + escHtml(r.nombre_completo || '') + '</td>' +
         '<td>' + escHtml(r.tipo_solicitud) + '</td>' +
         '<td>' + escHtml(r.area_relacionada) + '</td>' +

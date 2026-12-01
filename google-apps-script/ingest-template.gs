@@ -5,7 +5,7 @@
  *   1. Abre el Form en Google Forms -> menú "⋮" (o Extensiones) -> Apps Script.
  *   2. Borra el contenido de Code.gs y pega este archivo completo.
  *   3. Cambia la constante EMPRESA_SIGLA más abajo por la sigla de ESTE Form
- *      ('PARCELAR' | 'GREEN' | 'RESO' | 'IASO' | 'IAS').
+ *      ('PARCELAR' | 'GREEN' | 'RESO' | 'IASO' | 'IAS' | 'CHIA_ABAGO').
  *   4. Guarda el secreto del puente como Script Property (NO lo dejes en el código):
  *      Editor de Apps Script -> ⚙️ Configuración del proyecto -> Propiedades de secuencia
  *      de comandos -> agregar "INGEST_SHARED_SECRET" = <el mismo valor configurado como
@@ -20,7 +20,7 @@
  */
 
 // ── Configuración por copia de Form ──────────────────────────────────────
-var EMPRESA_SIGLA = 'GREEN'; // <-- cambiar por Form: PARCELAR | GREEN | RESO | IASO | IAS
+var EMPRESA_SIGLA = 'GREEN'; // <-- cambiar por Form: PARCELAR | GREEN | RESO | IASO | IAS | CHIA_ABAGO
 var INGEST_URL = 'https://kvfqcymeihglohkcckdp.supabase.co/functions/v1/ingest-formulario';
 
 // ── Títulos exactos de las preguntas del Form ────────────────────────────

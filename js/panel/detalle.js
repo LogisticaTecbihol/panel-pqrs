@@ -153,13 +153,13 @@
     document.getElementById('titulo-folio').textContent = _row.folio;
     document.title = 'PQRS ' + _row.folio;
     document.getElementById('badges').innerHTML =
-      '<span class="sigla-badge sigla-' + _row.empresa_sigla + '">' + _row.empresa_sigla + '</span> ' +
+      '<span class="sigla-badge sigla-' + _row.empresa_sigla + '">' + escHtml(etiquetaEmpresa(_row.empresa_sigla)) + '</span> ' +
       '<span class="badge ' + (URGENCIA_BADGE[_row.urgencia] || '') + '">' + _row.urgencia + '</span> ' +
       '<span class="badge ' + (ESTADO_BADGE[_row.estado] || '') + '">' + escHtml(_row.estado) + '</span>';
 
     document.getElementById('datos-grid').innerHTML =
       campo('Folio', _row.folio) +
-      campo('Empresa', _row.empresa_sigla) +
+      campo('Empresa', etiquetaEmpresa(_row.empresa_sigla)) +
       campo('Recibido', fmtDateTime(_row.creado_en)) +
       campoSelect('d-tipo_solicitud', 'Tipo de solicitud', _row.tipo_solicitud, TIPO_OPCIONES) +
       campoSelect('d-area_relacionada', 'Área relacionada', _row.area_relacionada, AREA_OPCIONES) +
