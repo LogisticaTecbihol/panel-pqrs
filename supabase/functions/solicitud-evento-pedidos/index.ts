@@ -26,11 +26,13 @@
 //   pdf      -> lo que imprime el PDF del evento (js/panel/eventos-pdf.js) para que Pedidos arme el MISMO
 //               documento (copia en panel-pedidos: js/eventos-pdf.js): la fila del evento (lista blanca
 //               COLS_PDF), el checklist SIN notas (cada actividad con sus archivos de evidencia), los nombres de
-//               sus responsables, los adjuntos y las fotos, con URL firmada de lectura (10 min), y cuántos asistentes
-//               se registraron (`evento.asistentes_registrados`, solo el número, sin datos personales). Solo el evento
-//               de esa solicitud (id + origen_ref), en cualquier estado. Decisión del 2026-12-01: el PDF completo,
-//               con checklist, evidencia de las actividades y fotos, lo ven en Pedidos el solicitante, a nombre
-//               de quién se hizo y los aprobadores.
+//               sus responsables, los adjuntos y las fotos, con URL firmada de lectura (10 min), y el Registro de
+//               asistentes (`asistentes`: todos los datos de la planilla, lista blanca COLS_ASISTENTES; su número
+//               también en `evento.asistentes_registrados`). Solo el evento de esa solicitud (id + origen_ref), en
+//               cualquier estado. Decisiones del 2026-12-01: el PDF completo, con checklist, evidencia de las
+//               actividades y fotos, y la lista de asistentes con cédula, teléfono y correo, lo ven en Pedidos el
+//               solicitante, a nombre de quién se hizo y los aprobadores (Pedidos la muestra también en el detalle
+//               de la solicitud y la descarga a Excel).
 //
 // Autenticación: header x-bridge-secret contra PEDIDOS_BRIDGE_SECRET (el mismo de
 // solicitud-mercadeo-pedidos). Desplegar con verify_jwt = false: lo que protege es el secreto.
@@ -624,6 +626,22 @@ const COLS_PDF = 'id, estado, nombre, empresa, empresa_otra, origen, origen_nume
   'segmento_profesional, segmento_demografico, nivel_conocimiento, total_invitados, asistentes_presencial, asistentes_virtual, ' +
   'canales, canales_otro, materiales, materiales_otro, logistica, logistica_otro, presupuesto_estimado, total_solicitado, desglose_gastos'
 const FOTO_URL_SEGUNDOS = 600
+// Registro de asistentes (migraciones 0042 y 0051) que sale a Pedidos: los datos de la planilla, sin ids, sellos de quién registró ni
+// cedula_clave. Decisión del usuario (2026-12-01): todos los datos, para quien ve el PDF del evento.
+const COLS_ASISTENTES = 'nombre, cedula, cultivo, municipio, departamento, vereda, hectareas, telefono, correo, usa_organicos'
+
+// Todos los asistentes del evento, en el orden en que se digitaron. De a 1000 porque la API no devuelve más por consulta y un evento
+// admite hasta 2000 (trigger de 0042).
+async function asistentesDelEvento(admin: any, eventoId: number): Promise<{ data: any[] | null; error: any }> {
+  const out: any[] = []
+  for (let desde = 0; ; desde += 1000) {
+    const r = await admin.from('mercadeo_evento_asistentes').select(COLS_ASISTENTES).eq('evento_id', eventoId)
+      .order('id', { ascending: true }).range(desde, desde + 999)
+    if (r.error) return { data: null, error: r.error }
+    out.push(...(r.data || []))
+    if ((r.data || []).length < 1000) return { data: out, error: null }
+  }
+}
 
 async function pdf(admin: any, body: any) {
   const requestId = uuid(body.request_id, 'request_id')
@@ -642,14 +660,13 @@ async function pdf(admin: any, body: any) {
     admin.from('mercadeo_evento_adjuntos').select('storage_path, nombre_original, tamano_bytes, tipo_mime').eq('evento_id', eventoId).order('id', { ascending: true }),
     admin.from('mercadeo_evento_fotos').select('storage_path, nombre_original, subido_por_nombre, creado_en')
       .eq('evento_id', eventoId).order('id', { ascending: true }),
-    // Registro de asistentes (0042): SOLO el número; cédulas, teléfonos y correos no salen de Mercadeo.
-    admin.from('mercadeo_evento_asistentes').select('id', { count: 'exact', head: true }).eq('evento_id', eventoId),
+    asistentesDelEvento(admin, eventoId),
   ])
   if (chk.error) throw chk.error
   if (adj.error) throw adj.error
-  if (asi.error) console.error('solicitud-evento-pedidos (pdf): no se pudo contar los asistentes:', asi.error.message)
-  // Va DENTRO de `evento` porque la función de Pedidos reenvía `evento` tal cual (así no hay que redesplegarla). null = no se pudo contar.
-  const evento = { ...t.data, asistentes_registrados: asi.error ? null : (asi.count ?? 0) }
+  if (asi.error) console.error('solicitud-evento-pedidos (pdf): no se pudieron leer los asistentes:', asi.error.message)
+  // El número va DENTRO de `evento` (la fila «Asistentes registrados» del PDF); la lista, aparte en `asistentes`. null = no se pudo consultar.
+  const evento = { ...t.data, asistentes_registrados: asi.error ? null : asi.data!.length }
 
   // Nombres de los responsables, con el mismo criterio que list_equipo_mercadeo() (lo que usa el PDF de pqrs): admin, o
   // módulo 'mercadeo' sin rol 'lector'; nombre o, si está vacío, el correo. Solo se devuelven id y nombre.
@@ -743,5 +760,7 @@ async function pdf(admin: any, body: any) {
     adjuntos,
     fotos,
     fotos_error: fotosError,
+    asistentes: asi.error ? [] : asi.data,
+    asistentes_error: asi.error ? 'error al consultarlos en Mercadeo' : '',
   })
 }

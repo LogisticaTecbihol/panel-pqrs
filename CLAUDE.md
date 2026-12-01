@@ -459,7 +459,7 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
     1, «👥 1 asistente»). Sale de `asisConteo` (el mismo RPC `mercadeo_evento_asistentes_conteo()` del botón), así que no depende del estado: un evento cancelado que alcanzó a tener planilla también lo muestra, y se
     actualiza al instante al agregar o eliminar desde el modal. Si el RPC falla no hay indicador (la lista sigue). Probado con un arnés de navegador y un Supabase simulado; no contra el servidor real.
   - **Tabla** `mercadeo_evento_asistentes` (APARTE de `mercadeo_evento_adjuntos` y del checklist, a propósito: son DATOS PERSONALES —cédula, teléfono, correo— y la función puente
-    `solicitud-evento-pedidos` y el PDF no los leen; el solicitante de Pedidos no los ve; solo sale el NÚMERO de registrados, ver «Asistentes registrados» del PDF). Trigger `mercadeo_evento_asistentes_reglas` (BEFORE INSERT/UPDATE/DELETE): solo escribe con el
+    `solicitud-evento-pedidos` y el PDF no los leían; **desde el 2026-12-01 salen completos en el PDF y en panel-pedidos**, ver «Lista de asistentes en el PDF y en panel-pedidos»). Trigger `mercadeo_evento_asistentes_reglas` (BEFORE INSERT/UPDATE/DELETE): solo escribe con el
     evento **Aprobada / En preparación / Realizada** (Cerrada y las demás quedan de solo lectura; la lista queda congelada al cerrar); normaliza el texto (vacío = sin dato, correo en minúsculas);
     **la misma cédula no se repite dentro de un evento** (se compara sin puntos, guiones ni espacios, `cedula_clave`, con índice único parcial de respaldo; la misma cédula en otro evento sí
     se permite; sin cédula no hay control de repetidos); tope de 2000 por evento; `creado_por*` / `modificado_por*` los sella el servidor y «modificado por» solo cambia si algo cambió de
@@ -563,14 +563,31 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
     `solicitud-evento-pedidos` (solo con el secreto del puente; la llama la función `solicitud-evento` de Pedidos, que comprueba el permiso): busca el evento por `id` **y** `origen_ref`, devuelve
     la fila con la lista blanca `COLS_PDF` (**si `solicitud` usa otra columna de `mercadeo_eventos`, agrégala ahí**; si no, en Pedidos sale vacía), el checklist sin `notas`, solo `{id, nombre}` de los
     responsables (mismo criterio que `list_equipo_mercadeo()`), los adjuntos y las fotos con URL firmada de lectura de 10 min, la evidencia de cada actividad dentro del checklist (v9) y el
-    número de asistentes dentro de `evento` (v10). De los asistentes (0042) no entrega nada más.
+    número de asistentes dentro de `evento` (v10) y la lista completa de asistentes en `asistentes` (v11, ver «Lista de asistentes en el PDF y en panel-pedidos»).
     Desplegar `solicitud-evento-pedidos` ANTES que `solicitud-evento` de Pedidos (si no, Pedidos responde «Mercadeo todavía no tiene habilitado el PDF del evento»).
   - **Asistentes registrados** (dic-2026, sin migración): en «Estado y aprobaciones», la fila «Asistentes registrados: N personas registradas en la planilla de asistencia» cuando el
-    Registro de asistentes (0042) tiene al menos una persona, en cualquier estado del evento. Solo el número: nombres, cédulas, teléfonos y correos no salen en el PDF. No es una columna:
-    `ver` (pqrs) la cuenta con `select('id', { count: 'exact', head: true })` y la agrega a una COPIA de la fila como `asistentes_registrados`; para Pedidos, la acción `pdf` del puente (v10)
-    la pone DENTRO de `evento` (la función `solicitud-evento` de Pedidos reenvía `evento` tal cual, así que no se tocó). `null` = no se pudo contar (la fila dice «No se pudo consultar» y el
+    Registro de asistentes (0042) tiene al menos una persona, en cualquier estado del evento (la lista completa va en su propia sección, punto siguiente). No es una columna:
+    `ver` (pqrs) la saca del largo de la lista y la agrega a una COPIA de la fila como `asistentes_registrados`; para Pedidos, la acción `pdf` del puente (v10)
+    la pone DENTRO de `evento` (la función `solicitud-evento` de Pedidos reenvía `evento` tal cual). `null` = no se pudo contar (la fila dice «No se pudo consultar» y el
     PDF sale igual); 0 o sin el campo (puente anterior) = sin fila. Probado: el puente en Node con un Supabase simulado (cuenta solo los del evento, sin datos personales, 0, consulta caída) y
     el PDF con un arnés de navegador (1, 3, 0, 1.500, consulta caída, evento Aprobada, sin el campo, la fila del llamador no se modifica). No probado contra el servidor real.
+  - **Lista de asistentes en el PDF y en panel-pedidos** (decisión del usuario, 2026-12-01; sin migración): el Registro de asistentes deja de ser solo de Mercadeo. **Todos los datos** de la
+    planilla (nombre, cédula, cultivo, municipio y departamento, vereda, hectáreas, teléfono, correo y orgánicos; sin ids, sellos de quién registró ni `cedula_clave`) los ven, además del módulo
+    `mercadeo`, **las mismas personas que el PDF en Pedidos** (solicitante, a nombre de quién y aprobadores; la función `solicitud-evento` de Pedidos lo comprueba), **en el detalle de la solicitud,
+    en su descarga a Excel y en el PDF del evento** (también el que se genera aquí). Solo para eventos que llegaron desde Pedidos (filtro `id` + `origen_ref`).
+    - **PDF** (`solicitud`, copiado tal cual a Pedidos): sección «Registro de asistentes (N personas)» antes del registro fotográfico, tabla de 10 columnas en letra 6,8 que se repite en cada hoja
+      (No., nombre, cédula, cultivo, municipio con el departamento debajo, vereda, ha, teléfono, correo, orgánicos). `ctx.asistentes` / `ctx.asistentesError`: sin lista no hay sección; si la consulta
+      falla, la sección lo dice y el PDF sale igual. 1.200 asistentes ≈ 38 hojas. `ver` (pqrs) los lee con `fetchAll` (`COLS_ASISTENTES`, de a 1000).
+    - **Puente** `solicitud-evento-pedidos` v11, acción `pdf`: `asistentes` (lista blanca `COLS_ASISTENTES`, de a 1000 con `range` porque un evento admite 2000) y `asistentes_error`; el número
+      sigue en `evento.asistentes_registrados`. No hay acción nueva: el detalle de Pedidos ya pedía `pdf` al abrirse (para «Archivos del evento en Mercadeo») y usa esa misma respuesta.
+    - **Pedidos** (`solicitud-evento` reenvía `asistentes`/`asistentes_error`; `solicitudes-eventos.js`: `evPintarAsistentesMercadeo`, `evDescargarAsistentesCsv`): sección «Asistentes registrados»
+      en el detalle, tabla con scroll y encabezado fijo, aviso de uso de datos personales y «⬇ Descargar para Excel» (CSV con `;` y BOM, mismas columnas que la descarga de aquí). Solo lectura.
+    - El aviso del modal de asistentes de aquí dice ahora quién más ve esos datos.
+    - Desplegar en este orden: `solicitud-evento-pedidos` (pqrs) → `solicitud-evento` (Pedidos) → los dos frontends. Con el puente anterior Pedidos no recibe la lista y muestra «todavía no ha registrado».
+      **Desplegado el 2026-12-01**: puente v11 y `solicitud-evento` v12 de Pedidos (ambas responden 401 sin credenciales; la de Pedidos arranca y contesta «No autenticado» con la clave pública).
+    - Probado: el puente en Node con un Supabase simulado (lista blanca, solo el evento, 0, consulta caída, 1.001 y 2.000 asistentes paginados); el PDF de pqrs con un arnés de navegador leído con pdf.js
+      (4 asistentes con tildes, emoji, comillas, fórmula y ha 0; 1.200; consulta caída; sin asistentes) y la pantalla de Pedidos con su CSP real y una función simulada (tabla, HTML escapado, CSV con BOM y
+      fórmula neutralizada, PDF con la tabla, lista con error, `pdf` caído + Reintentar, lista vacía, función anterior sin el campo). **No probado contra el servidor real.**
 - **Columna «Por aprobar» del Tablero** (`mercadeo.js`, sin migración): las solicitudes con estado `radicada` / `en_revision` se ven en el Tablero desde que llegan, en una
   columna de SOLO LECTURA a la izquierda de «Recibido» (borde punteado, chip «⏳ Pendiente de aprobación»). NO son tareas: no se arrastran (las listas con `data-estado` son
   las únicas que reciben), no tienen responsable ni color, y no cuentan en Indicadores / CRM > Indicadores ni en «Tareas abiertas»; solo suman a la tarjeta-resumen «Eventos por

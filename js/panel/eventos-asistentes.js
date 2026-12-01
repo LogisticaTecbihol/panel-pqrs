@@ -8,7 +8,8 @@
 //
 // Cada asistente se guarda al instante (insert / update / delete directos contra mercadeo_evento_asistentes); las reglas
 // (estado del evento, cédula repetida, tope, quién registró) las impone el trigger de la BD, aquí solo se validan los formatos
-// para avisar antes. DATOS PERSONALES: solo el módulo `mercadeo` los lee; no van a Pedidos ni al PDF.
+// para avisar antes. DATOS PERSONALES: aquí los lee el módulo `mercadeo`; desde el 2026-12-01 (decisión del usuario) salen también, completos,
+// en el PDF del evento y en panel-pedidos para el solicitante, a nombre de quién y los aprobadores (acción `pdf` de solicitud-evento-pedidos).
 // Depende de supabase-client.js (escHtml, fmtDateOnly, fmtDateTime, fetchAll, norm, errMsg, showToast), modal.js (MODAL),
 // autocomplete.js (initAutocomplete) y colombia-geo.js (COLOMBIA_DEPTOS_MUNIS),
 // eventos-pdf.js (EVENTO_PDF.ESTADO_T) y del modal #asistentes-overlay de eventos.html.
