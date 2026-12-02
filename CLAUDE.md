@@ -8,8 +8,8 @@ Panel interno del holding con dos áreas:
   interno para gestionarlas.
 - **Mercadeo** (módulo `mercadeo`): Tablero kanban de tareas del Departamento de
   Mercadeo y CRM de Mercadeo (leads, actividades = calendario maestro,
-  presupuesto, indicadores) y Eventos (solicitudes de eventos, formato MC-ISO-FO01), para las 5
-  empresas. El CRM se migró desde panel-pedidos (donde ya no existe). Detalle más abajo.
+  presupuesto, indicadores), Eventos (solicitudes de eventos, formato MC-ISO-FO01) y Parrillas de contenido
+  (redes sociales, una por empresa y mes), para las 5 empresas. El CRM se migró desde panel-pedidos (donde ya no existe). Detalle más abajo.
 
 ## Stack
 
@@ -26,7 +26,8 @@ Panel interno del holding con dos áreas:
 
 - `index.html` — redirige a `panel/login.html`.
 - `panel/` — páginas del panel interno: login, **inicio** (tarjetas de módulos), dashboard/detalle (PQRS),
-  encuestas, **mercadeo** (tablero), **crm**, **eventos** (solicitudes de eventos), **indicadores** (KPI del tablero), usuarios.
+  encuestas, **mercadeo** (tablero), **crm**, **eventos** (solicitudes de eventos), **parrillas** (parrillas de contenido),
+  **indicadores** (KPI del tablero), usuarios.
 - `js/panel/` — lógica de cada página.
 - `js/shared/supabase-client.js` — cliente Supabase + utilidades comunes (`fetchAll`, `parseMonto`,
   fechas sin desfase de zona horaria, `errMsg`, `auditoriaHtml`...).
@@ -689,6 +690,54 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
 - Probado en SQL con transacciones revertidas (`DO` + `SET LOCAL ROLE authenticated` + `request.jwt.claims`): insert y rechazos,
   sellos no falsificables, creación/cancelación de la tarea, ciclo hasta `cerrada`, RLS (usuario `sst` sin acceso, borrar solo admin),
   puente (origen, avisos, retiro, reenvío con el mismo `origen_ref`). La interfaz se probó con un arnés de navegador y una BD simulada.
+
+### Parrillas de contenido (migración 0052, aplicada el 2026-12-02)
+
+`panel/parrillas.html` + `js/panel/parrillas.js` (página) + `js/panel/parrillas-lib.js` (catálogos, semanas, importar/exportar Excel y PDF),
+mismo permiso `mercadeo` (enlace «Parrillas» en el menú de todas las páginas, entre Eventos e Indicadores, y tarjeta en Inicio). Reemplaza el
+Excel «PARRILLA <MES> <EMPRESA>.xlsx» con el que Mercadeo planea las publicaciones de redes del mes (el de referencia fue «PARRILLA AGOSTO
+PARCELAR.xlsx»: encabezado MARCA / SECCIÓN PERMANENTE / AUDIENCIA / PRODUCTOS CLAVE, filas «--- SEMANA n (10 al 16 de Agosto) — tema ---» y
+columnas FECHA, CANAL / TIPO, PRODUCTO / TEMA, PILAR DE CONTENIDO, FORMATO, PÚBLICO OBJETIVO, OBJETIVO DE LA PIEZA, COPY / TEXTO… y ESTADO).
+Es la Fase 1 que aprobó el usuario el 2026-12-02 con las recomendaciones propuestas; **Fase 2 pendiente** (no hecha): ficha técnica de productos
+por empresa (la segunda hoja del Excel), botón «Crear tarea de diseño» de una pieza al Tablero, vínculo de la parrilla aprobada con el calendario
+maestro del CRM (`mercadeo_actividades.en_calendario`) e indicadores de cumplimiento.
+
+- **Tablas**: `mercadeo_parrillas` (UNA por empresa y mes, `UNIQUE (empresa, mes)`, `mes` = día 1; empresas: las 5 + `CHIA_ABAGO` y `TECBIHOL`, sin `OTROS`;
+  encabezado, `redes` por defecto de las piezas nuevas y `pilares` = lista de pilares del mes, hasta 30), `mercadeo_parrilla_semanas` (tema por `lunes`;
+  sin fila = sin tema), `mercadeo_parrilla_piezas` (fecha dentro del mes, `hora` opcional, `canal` feed|reel|historia|en_vivo|otro, `redes`
+  instagram|facebook|tiktok|linkedin|youtube|whatsapp, `tema`, `pilar` de la lista de la parrilla, `formato`, `publico`, `objetivo`, `texto` = el copy,
+  `estado`, `responsable`, `link_publicacion`, `publicada_fecha`), `mercadeo_parrilla_adjuntos` (arte final; bucket `mercadeo-adjuntos`, ruta
+  `parrilla_<id>/pieza_<id>/…`, 25 MB, 20 por pieza, sin UPDATE) y `mercadeo_parrilla_bitacora`.
+- **Estados de la parrilla**: `borrador → en_revision → aprobada → cerrada`, con `en_revision → borrador`, `aprobada → en_revision` (quita la aprobación)
+  y `cerrada → aprobada` (reabrir). Enviar a revisión exige ≥ 1 pieza no descartada. Quién aprobó / cerró lo sella la BD. **Aprueba cualquiera que gestiona
+  Mercadeo** (el usuario no dijo quién; si debe ser solo Laura o gerencia, es una condición en `mercadeo_parrillas_reglas`). **Cerrada = congelada**: ni
+  encabezado, ni semanas, ni piezas, ni archivos (los comentarios sí). Borra la parrilla un admin, o quien gestiona mientras sea borrador; la interfaz
+  borra antes los objetos del Storage.
+- **Estados de la pieza** (sin orden obligatorio): `idea`, `en_diseno`, `por_aprobar`, `lista`, `programada`, `publicada`, `descartada`. Desde «por aprobar»
+  el copy es obligatorio (CHECK + trigger). `publicada` lleva `publicada_fecha` (por defecto hoy, nunca futura) y la BD sella quién/cuándo. «Atrasada» (solo en
+  la interfaz) = fecha pasada sin publicar ni descartar. No se quita de la lista un pilar que use una pieza; el pilar de la pieza toma la escritura de la lista.
+- **Bitácora** (triggers SECURITY DEFINER): `creacion`, `cambio_estado`, `cambio_datos` (encabezado), `semana`, `pieza_creada`, `pieza_estado`, `pieza_datos`
+  (objetivo y copy solo como «cambió»), `pieza_eliminada` (con `pieza_id` NULL y el id en `detalle`), `adjunto_agregado` / `_eliminado`. El navegador solo inserta
+  `comentario` (de la parrilla o de una pieza).
+- **RLS** (regla 0043): ve el módulo `mercadeo`; escribe `user_can_manage_mercadeo()` (Evelyn, Lector, solo consulta); anon nada. Realtime sobre
+  `mercadeo_parrillas` y `mercadeo_parrilla_piezas`. `solo-lectura.js` tiene la lista blanca de `parrillas.html` (al agregar un botón de consulta, sumarlo ahí).
+- **Interfaz**: lista con «¿Qué empresas ya tienen su parrilla?» (mes actual y siguiente, con ➕ para crear la que falta), filtros, avance de publicadas y
+  «⧉ Duplicar» (nueva parrilla con el mismo encabezado y pilares; las piezas no se copian). La parrilla abierta (`?parrilla=<id>`) muestra encabezado, KPIs,
+  y tres vistas: **Por semanas** (tabla como el Excel, franja oscura por semana con su tema), **Calendario** del mes y **Historial**. El modal de la pieza tiene
+  vista previa del copy (`**negrita**`, `*cursiva*`), «📋 Copiar texto» (sin asteriscos, para pegar en Instagram/Facebook), aviso de > 2.200 caracteres,
+  «➕ Nuevo pilar…» que lo agrega a la parrilla, archivos, comentarios e historial de la pieza, Duplicar y Eliminar.
+- **Importar desde Excel** (ExcelJS 4.4.0 de cdn.jsdelivr.net, cargado solo al importar/exportar): reconoce las columnas por su título (no por posición), el
+  encabezado por las etiquetas «MARCA:», «SECCIÓN PERMANENTE:»…, las filas de semana y fechas como «Martes 11/08» o fechas de Excel. Deduce empresa (título /
+  marca / nombre del archivo) y mes/año (el año en que coinciden los días de la semana escritos); el usuario los confirma. Canal y estado se mapean de texto
+  («Feed (Video)» → Reel / video, «Listo» → Lista, «Programado» → Programada). Crea la parrilla en borrador y deja un comentario «📥 Importada desde…»; si algo
+  falla a mitad, borra la parrilla. Si el mes ya pasó, ofrece marcar como Publicadas las piezas Listas/Programadas. No importa en una parrilla existente.
+- **Exportar**: «⬇ Excel» con el mismo formato del archivo de Mercadeo (más Redes, Responsable y Link; se puede volver a importar) y «📄 PDF» carta horizontal
+  (jsPDF; emojis y asteriscos se quitan del texto).
+- Probado: la migración en SQL con 31 casos en una transacción revertida (sellos, estados, mes, pilares, copy, cerrada, Evelyn/SST/anon, cascadas, bitácora) y una
+  prueba de humo revertida tras aplicarla; la interfaz con un arnés de navegador y un Supabase simulado (lista, cobertura, crear/duplicar/eliminar, semanas,
+  calendario, pieza: validaciones, publicar, pilar nuevo, archivos, comentarios, copiar copy, estados de la parrilla, cerrada en solo lectura, Lector, fallas de
+  carga y de Storage, importar el Excel real de agosto —15 piezas, 3 temas, 11 pilares— y exportar a Excel ida y vuelta y PDF, móvil). **No probado con una sesión
+  real** ni la subida de archivos a Storage del servidor.
 
 ## Encuestas > pestaña Indicadores
 

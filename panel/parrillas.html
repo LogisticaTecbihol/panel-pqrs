@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mercadeo — Parrillas de contenido</title>
+<link rel="stylesheet" href="../css/panel.css?v=20261202">
+</head>
+<body data-modulo="mercadeo" class="pr-page">
+  <div class="header">
+    <div>
+      <h1>Mercadeo</h1>
+      <div class="sub">Parrillas de contenido — publicaciones de redes sociales por empresa y mes</div>
+    </div>
+    <nav>
+      <a href="inicio.html">Inicio</a>
+      <a href="dashboard.html" data-modulo="pqrs">PQRS</a>
+      <a href="encuestas.html" data-modulo="encuestas">Encuestas</a>
+      <a href="mercadeo.html" data-modulo="mercadeo">Tablero</a>
+      <a href="crm.html" data-modulo="mercadeo">CRM</a>
+      <a href="eventos.html" data-modulo="mercadeo">Eventos</a>
+      <a href="parrillas.html" data-modulo="mercadeo" class="active">Parrillas</a>
+      <a href="indicadores.html" data-modulo="mercadeo">Indicadores</a>
+      <a href="sst.html" data-modulo="sst">SST</a>
+      <a href="usuarios.html" class="auth-admin-only" data-display="inline" style="display:none">Usuarios</a>
+    </nav>
+    <div id="auth-info"></div>
+  </div>
+
+  <div id="main">
+    <div id="estado-carga" class="empty">Cargando…</div>
+
+    <!-- ══ Lista de parrillas ══ -->
+    <div id="vista-lista" style="display:none">
+      <div class="card pr-cobertura" id="pl-cobertura"></div>
+
+      <div class="filters">
+        <div class="fg"><label for="f-empresa">Empresa</label>
+          <select id="f-empresa"><option value="">Todas</option></select></div>
+        <div class="fg"><label for="f-anio">Año</label>
+          <select id="f-anio"><option value="">Todos</option></select></div>
+        <div class="fg"><label for="f-estado">Estado</label>
+          <select id="f-estado"><option value="">Todos</option></select></div>
+        <button class="btn-clear-filters" data-act="limpiar">Limpiar filtros</button>
+        <button class="btn-secondary pr-btn" data-act="importar">⬆ Importar desde Excel</button>
+        <button class="btn-primary" data-act="parrilla-nueva">➕ Nueva parrilla</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Parrillas de contenido <span id="pl-ct" style="font-weight:400;color:#718096"></span></h3>
+          <span class="ef-help">Una por empresa y mes: se arma en borrador, se envía a revisión, se aprueba y, al terminar el mes, se cierra.</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mes</th><th>Empresa</th><th>Estrategia</th><th>Piezas</th><th>Avance</th><th>Estado</th><th></th></tr></thead>
+            <tbody id="pl-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ Parrilla abierta ══ -->
+    <div id="vista-parrilla" style="display:none">
+      <div class="pr-barra">
+        <button class="btn-secondary pr-btn" data-act="volver">← Parrillas</button>
+        <h2 id="pr-titulo"></h2>
+        <span id="pr-estado"></span>
+        <span class="pr-espacio"></span>
+        <div class="mk-actions" id="pr-acciones"></div>
+      </div>
+      <div id="pr-carga" class="empty" style="display:none">Cargando…</div>
+      <div id="pr-cuerpo">
+        <div class="card pr-enc" id="pr-encabezado"></div>
+        <div class="stats" id="pr-stats"></div>
+
+        <div class="pr-toolbar">
+          <div class="mk-tabs" role="tablist" aria-label="Vista de la parrilla">
+            <button class="mk-tab active" role="tab" aria-selected="true" data-act="vista" data-id="semanas">📋 Por semanas</button>
+            <button class="mk-tab" role="tab" aria-selected="false" data-act="vista" data-id="calendario">📅 Calendario</button>
+            <button class="mk-tab" role="tab" aria-selected="false" data-act="vista" data-id="historial">🕘 Historial</button>
+          </div>
+          <span class="pr-espacio"></span>
+          <button class="btn-secondary pr-btn" data-act="exportar-excel" title="Descarga la parrilla con el mismo formato del Excel de Mercadeo">⬇ Excel</button>
+          <button class="btn-secondary pr-btn btn-pdf" data-act="exportar-pdf" title="Abre la parrilla en PDF (para revisión o aprobación)">📄 PDF</button>
+          <button class="btn-primary" id="pr-nueva" data-act="pieza-nueva">➕ Nueva pieza</button>
+        </div>
+
+        <div class="filters" id="pr-filtros">
+          <div class="fg"><label for="z-f-canal">Canal</label><select id="z-f-canal"><option value="">Todos</option></select></div>
+          <div class="fg"><label for="z-f-estado">Estado</label><select id="z-f-estado"><option value="">Todos</option></select></div>
+          <div class="fg"><label for="z-f-resp">Responsable</label><select id="z-f-resp"><option value="">Todos</option></select></div>
+          <div class="fg"><label for="z-f-buscar">Buscar</label><input type="text" id="z-f-buscar" placeholder="Tema, copy, pilar, formato…"></div>
+          <button class="btn-clear-filters" data-act="filtros-limpiar">Limpiar</button>
+          <span class="ef-help" id="z-f-ct"></span>
+        </div>
+
+        <div id="pr-semanas"></div>
+        <div id="pr-calendario" style="display:none"></div>
+        <div id="pr-historial" style="display:none">
+          <div class="card"><div class="mbody">
+            <div id="h-comentar" class="pr-comentar">
+              <label class="ef-label" for="h-coment-txt">Comentario sobre la parrilla</label>
+              <textarea class="ef" id="h-coment-txt" rows="2" maxlength="2000" placeholder="Observaciones de la revisión, acuerdos, cambios pedidos…"></textarea>
+              <button class="btn-confirm" style="margin:8px 0 12px" data-act="comentar-parrilla">💬 Comentar</button>
+            </div>
+            <div id="h-lista"></div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ Modal: encabezado de la parrilla (nueva / editar / duplicar) ══ -->
+  <div class="overlay" id="parrilla-overlay" role="dialog" aria-modal="true" aria-labelledby="parrilla-titulo">
+    <div class="modal-box" style="max-width:820px">
+      <div class="mhdr"><div><h2 id="parrilla-titulo">Nueva parrilla</h2><div class="meta" id="parrilla-meta"></div></div>
+        <button class="btn-close" data-act="cerrar-modal" data-id="parrilla-overlay" aria-label="Cerrar">✕</button></div>
+      <div class="mbody">
+        <div class="form-grid cols2">
+          <div><label class="ef-label" for="p-empresa">Empresa *</label><select class="ef" id="p-empresa"></select></div>
+          <div><label class="ef-label" for="p-mes">Mes *</label><input class="ef" id="p-mes" type="month">
+            <div class="ef-help" id="p-mes-help">Una parrilla por empresa y mes.</div></div>
+          <div id="p-copiar-box" style="grid-column:1/-1;display:none">
+            <button type="button" class="btn-secondary pr-btn" data-act="copiar-anterior" id="p-copiar">⧉ Copiar el encabezado de la última parrilla</button>
+            <span class="ef-help" id="p-copiar-help"></span></div>
+          <div><label class="ef-label" for="p-marca">Marca</label>
+            <input class="ef" id="p-marca" maxlength="150" autocomplete="off" placeholder="p. ej. PARCELAR DE COLOMBIA S.A.S."></div>
+          <div><label class="ef-label" for="p-seccion">Sección permanente</label>
+            <input class="ef" id="p-seccion" maxlength="300" autocomplete="off" placeholder="p. ej. Rompiendo Mitos del Agro"></div>
+          <div style="grid-column:1/-1"><label class="ef-label" for="p-estrategia">Estrategia del mes</label>
+            <textarea class="ef" id="p-estrategia" rows="2" maxlength="1000" placeholder="p. ej. Estrategia digital con la sección … | 3 publicaciones por semana + historias"></textarea></div>
+          <div><label class="ef-label" for="p-audiencia">Audiencia</label>
+            <input class="ef" id="p-audiencia" maxlength="300" autocomplete="off" placeholder="p. ej. Agricultores, agrónomos y almacenes"></div>
+          <div><label class="ef-label" for="p-productos">Productos clave</label>
+            <input class="ef" id="p-productos" maxlength="500" autocomplete="off" placeholder="p. ej. NOI-1 (Inductor) + MERO BRIO (Bioestimulante)"></div>
+          <div style="grid-column:1/-1"><span class="ef-label">Redes de la parrilla *</span>
+            <div class="mk-checks" id="p-redes"></div>
+            <div class="ef-help">Las piezas nuevas salen con estas redes marcadas (cada pieza puede cambiarlas).</div></div>
+          <div style="grid-column:1/-1"><span class="ef-label">Pilares de contenido</span>
+            <div class="ev-prods" id="p-pilares"></div>
+            <div class="ev-prod-fila"><input class="ef" id="p-pilar-in" maxlength="100" autocomplete="off" placeholder="Escribe un pilar y pulsa Enter (p. ej. Educativo, Interacción, Comercial B2B)" aria-label="Nuevo pilar">
+              <button type="button" class="btn-secondary pr-btn" data-act="pilar-agregar">➕ Agregar</button></div>
+            <div class="ef-help">Cada pieza se clasifica en uno de estos pilares (hasta 30). Un pilar que ya usa alguna pieza no se puede quitar.</div></div>
+        </div>
+      </div>
+      <div class="mftr">
+        <span class="ef-help" id="parrilla-aud"></span>
+        <div class="mftr-btns">
+          <button class="btn-cancel" data-act="cerrar-modal" data-id="parrilla-overlay">Cancelar</button>
+          <button class="btn-confirm" id="p-guardar" data-act="parrilla-guardar">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ Modal: pieza ══ -->
+  <div class="overlay" id="pieza-overlay" role="dialog" aria-modal="true" aria-labelledby="pieza-titulo">
+    <div class="modal-box" style="max-width:940px">
+      <div class="mhdr"><div><h2 id="pieza-titulo">Nueva pieza</h2><div class="meta" id="pieza-meta"></div></div>
+        <button class="btn-close" data-act="cerrar-modal" data-id="pieza-overlay" aria-label="Cerrar">✕</button></div>
+      <div class="mbody">
+        <div id="z-aviso"></div>
+        <div class="form-grid">
+          <div><label class="ef-label" for="z-fecha">Fecha de publicación *</label><input class="ef" id="z-fecha" type="date"></div>
+          <div><label class="ef-label" for="z-hora">Hora</label><input class="ef" id="z-hora" type="time"></div>
+          <div><label class="ef-label" for="z-canal">Canal / tipo *</label><select class="ef" id="z-canal"></select></div>
+          <div style="grid-column:1/-1"><span class="ef-label">Redes *</span><div class="mk-checks" id="z-redes"></div></div>
+          <div style="grid-column:1/-1"><label class="ef-label" for="z-tema">Producto / tema *</label>
+            <input class="ef" id="z-tema" maxlength="300" autocomplete="off" placeholder="p. ej. NOI-1 - Inducción de resistencia y cadenas carbonatadas cortas"></div>
+          <div><label class="ef-label" for="z-pilar">Pilar de contenido</label><select class="ef" id="z-pilar"></select>
+            <div id="z-pilar-nuevo-box" class="ev-prod-fila" style="display:none;margin-top:6px">
+              <input class="ef" id="z-pilar-nuevo" maxlength="100" autocomplete="off" placeholder="Nombre del pilar" aria-label="Nombre del pilar nuevo">
+              <button type="button" class="btn-secondary pr-btn" data-act="pilar-crear">Agregar</button></div></div>
+          <div><label class="ef-label" for="z-formato">Formato</label>
+            <input class="ef" id="z-formato" maxlength="150" autocomplete="off" list="z-dl-formato" placeholder="p. ej. Carrusel (3 slides)"></div>
+          <div><label class="ef-label" for="z-publico">Público objetivo</label>
+            <input class="ef" id="z-publico" maxlength="300" autocomplete="off" list="z-dl-publico" placeholder="p. ej. Agricultores y agrónomos"></div>
+          <div style="grid-column:1/-1"><label class="ef-label" for="z-objetivo">Objetivo de la pieza</label>
+            <textarea class="ef" id="z-objetivo" rows="2" maxlength="1000"></textarea></div>
+          <div style="grid-column:1/-1">
+            <div class="pr-copy-head"><label class="ef-label" for="z-texto">Copy / texto y elementos interactivos</label>
+              <span class="pr-copy-btns">
+                <button type="button" class="btn-secondary pr-btn" data-act="vista-previa" id="z-previa-btn" aria-pressed="false">👁 Vista previa</button>
+                <button type="button" class="btn-secondary pr-btn" data-act="copiar-copy" title="Copia el texto sin los asteriscos (Instagram y Facebook no los convierten en negrita)">📋 Copiar texto</button>
+              </span></div>
+            <textarea class="ef pr-copy" id="z-texto" rows="9" maxlength="6000" placeholder="Texto de la publicación. **así** queda en negrita y *así* en cursiva en la vista previa (al copiarlo se quitan los asteriscos)."></textarea>
+            <div class="pr-copy-previa" id="z-previa" style="display:none"></div>
+            <div class="ef-help" id="z-texto-ct"></div></div>
+          <div><label class="ef-label" for="z-estado">Estado *</label><select class="ef" id="z-estado"></select>
+            <div class="ef-help">Desde «Por aprobar» el copy es obligatorio.</div></div>
+          <div><label class="ef-label" for="z-resp">Responsable</label><select class="ef" id="z-resp"></select></div>
+          <div id="z-pubfecha-box" style="display:none"><label class="ef-label" for="z-pubfecha">Fecha real de publicación *</label>
+            <input class="ef" id="z-pubfecha" type="date"><div class="ef-help" id="z-pub-quien"></div></div>
+          <div style="grid-column:1/-1"><label class="ef-label" for="z-link">Link de la publicación</label>
+            <input class="ef" id="z-link" maxlength="500" autocomplete="off" inputmode="url" placeholder="https://www.instagram.com/p/…"></div>
+        </div>
+
+        <div id="z-existente" style="display:none">
+          <div class="mk-box" style="margin-bottom:14px">
+            <h4>Archivos de la pieza (arte final, borradores…)</h4>
+            <div id="z-adjuntos"></div>
+            <div style="margin-top:8px" id="z-subir-box"><label class="ef-label" for="z-files">Subir archivos</label>
+              <input type="file" id="z-files" multiple>
+              <div class="ef-help">Hasta 25 MB por archivo y 20 por pieza.</div></div>
+          </div>
+          <div class="mk-box">
+            <h4>Comentarios e historial de la pieza</h4>
+            <div id="z-comentar">
+              <textarea class="ef" id="z-coment-txt" rows="2" maxlength="2000" placeholder="Escribe un comentario…" aria-label="Nuevo comentario sobre la pieza"></textarea>
+              <button class="btn-confirm" style="margin:8px 0 10px" data-act="comentar-pieza">💬 Comentar</button>
+            </div>
+            <div id="z-bitacora"></div>
+          </div>
+          <div id="z-audit"></div>
+        </div>
+      </div>
+      <div class="mftr">
+        <div class="mk-actions">
+          <button class="btn-danger" id="z-eliminar" data-act="pieza-eliminar" style="display:none">🗑 Eliminar</button>
+          <button class="btn-secondary pr-btn" id="z-duplicar" data-act="pieza-duplicar" style="display:none" title="Abre una pieza nueva con estos mismos datos">⧉ Duplicar</button>
+        </div>
+        <div class="mftr-btns">
+          <button class="btn-cancel" data-act="cerrar-modal" data-id="pieza-overlay">Cerrar</button>
+          <button class="btn-confirm" id="z-guardar" data-act="pieza-guardar">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <datalist id="z-dl-formato"></datalist>
+  <datalist id="z-dl-publico"></datalist>
+
+  <!-- ══ Modal: tema de la semana ══ -->
+  <div class="overlay over" id="semana-overlay" role="dialog" aria-modal="true" aria-labelledby="semana-titulo">
+    <div class="modal-box" style="max-width:560px">
+      <div class="mhdr"><div><h2 id="semana-titulo">Tema de la semana</h2><div class="meta" id="semana-meta"></div></div>
+        <button class="btn-close" data-act="cerrar-modal" data-id="semana-overlay" aria-label="Cerrar">✕</button></div>
+      <div class="mbody">
+        <label class="ef-label" for="s-tema">Tema</label>
+        <textarea class="ef" id="s-tema" rows="3" maxlength="300" placeholder="p. ej. Mito del agro: «Cualquier cobre o zinc sirve para enfermedades y estrés»"></textarea>
+        <div class="ef-help">Vacío = la semana queda sin tema.</div>
+      </div>
+      <div class="mftr">
+        <span></span>
+        <div class="mftr-btns">
+          <button class="btn-cancel" data-act="cerrar-modal" data-id="semana-overlay">Cancelar</button>
+          <button class="btn-confirm" data-act="semana-guardar">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ Modal: importar desde Excel ══ -->
+  <div class="overlay" id="importar-overlay" role="dialog" aria-modal="true" aria-labelledby="importar-titulo">
+    <div class="modal-box" style="max-width:980px">
+      <div class="mhdr"><div><h2 id="importar-titulo">⬆ Importar una parrilla desde Excel</h2><div class="meta">Crea una parrilla nueva (en borrador) con el encabezado, los temas de las semanas y las piezas del archivo.</div></div>
+        <button class="btn-close" data-act="cerrar-modal" data-id="importar-overlay" aria-label="Cerrar">✕</button></div>
+      <div class="mbody">
+        <div class="mk-box" style="margin-bottom:14px">
+          <label class="ef-label" for="i-file">Archivo de la parrilla (.xlsx)</label>
+          <input type="file" id="i-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+          <div class="ef-help">El mismo formato que se usa hoy: fila de títulos con FECHA, CANAL / TIPO, PRODUCTO / TEMA, PILAR DE CONTENIDO, FORMATO, PÚBLICO OBJETIVO,
+            OBJETIVO DE LA PIEZA, COPY / TEXTO… y ESTADO, y filas «--- SEMANA … ---». El archivo no se guarda: solo se leen sus datos.</div>
+        </div>
+        <div id="i-estado"></div>
+        <div id="i-previa" style="display:none">
+          <div class="form-grid">
+            <div><label class="ef-label" for="i-empresa">Empresa *</label><select class="ef" id="i-empresa"></select></div>
+            <div><label class="ef-label" for="i-mes">Mes *</label><input class="ef" id="i-mes" type="month"></div>
+            <div><span class="ef-label">Redes de las piezas</span><div class="mk-checks" id="i-redes"></div>
+              <div class="ef-help">El Excel no dice en qué red va cada pieza.</div></div>
+          </div>
+          <div id="i-resumen" class="mk-box" style="margin-bottom:12px"></div>
+          <label id="i-pasadas-box" class="pr-i-pasadas" style="display:none"><input type="checkbox" id="i-pasadas"> <span id="i-pasadas-txt"></span></label>
+          <div id="i-avisos"></div>
+          <div class="table-wrap pr-i-tabla">
+            <table class="mk-mini">
+              <thead><tr><th>Fila</th><th>Fecha</th><th>Canal</th><th>Producto / tema</th><th>Pilar</th><th>Estado</th></tr></thead>
+              <tbody id="i-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="mftr">
+        <span class="ef-help" id="i-pie"></span>
+        <div class="mftr-btns">
+          <button class="btn-cancel" data-act="cerrar-modal" data-id="importar-overlay">Cancelar</button>
+          <button class="btn-confirm" id="i-importar" data-act="importar-confirmar" disabled>Importar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="../js/shared/supabase-client.js?v=20261023"></script>
+  <script src="../js/shared/modal.js?v=20261006"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+  <script src="../js/panel/parrillas-lib.js?v=20261202"></script>
+  <script src="../js/panel/auth.js?v=20261123"></script>
+  <script src="../js/shared/solo-lectura.js?v=20261202"></script>
+  <script src="../js/panel/parrillas.js?v=20261202"></script>
+</body>
+</html>

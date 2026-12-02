@@ -1,4 +1,4 @@
-// Modo «solo lectura» de las páginas de Mercadeo (Tablero, CRM, Eventos, Indicadores).
+// Modo «solo lectura» de las páginas de Mercadeo (Tablero, CRM, Eventos, Parrillas, Indicadores).
 //
 // Quien tiene el módulo 'mercadeo' con el rol 'lector' (AUTH.soloLecturaMercadeo(), migración 0043) ve todo pero no
 // gestiona nada. La seguridad real es la RLS (las policies de escritura exigen user_can_manage_mercadeo()); esto solo
@@ -20,6 +20,8 @@
       'evento-asistentes', 'chk-adj-abrir', 'adj-abrir', 'motivo-cerrar', 'foto-abrir', 'fotos-reintentar', 'cierre-volver'],
     'crm.html': ['tab', 'leads-limpiar', 'quitar-filtro-actividad', 'lead-ver', 'act-ver-leads', 'pr-ver'],
     'indicadores.html': ['preset', 'actualizar'],
+    'parrillas.html': ['volver', 'reintentar-parrilla', 'parrilla-abrir', 'vista', 'filtros-limpiar', 'pieza-abrir', 'vista-previa', 'copiar-copy',
+      'adj-abrir', 'exportar-excel', 'exportar-pdf'],
   };
   var SELECTOR_CAMPOS = '.overlay input, .overlay select, .overlay textarea';
 
@@ -53,7 +55,7 @@
       var aviso = document.createElement('div');
       aviso.className = 'mk-lectura-banner';
       aviso.setAttribute('role', 'note');
-      aviso.innerHTML = '<strong>👁 Acceso de solo lectura.</strong> Puedes consultar el Tablero, el CRM, los Eventos y los Indicadores, ' +
+      aviso.innerHTML = '<strong>👁 Acceso de solo lectura.</strong> Puedes consultar el Tablero, el CRM, los Eventos, las Parrillas y los Indicadores, ' +
         'pero no crear, mover ni modificar nada.';
       main.insertBefore(aviso, main.firstChild);
     }
