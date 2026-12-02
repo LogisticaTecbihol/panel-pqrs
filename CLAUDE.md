@@ -797,6 +797,31 @@ Pedida por el usuario el mismo día. Cuatro piezas:
   indicadores, duplicar con productos, importar el Excel real con y sin fichas previas, exportar con la hoja de fichas ida y vuelta, PDF, chip del Tablero → pieza, Lector,
   móvil). **No probado con una sesión real.**
 
+### Parrillas · Caption con texto enriquecido (migración 0054, aplicada el 2026-12-02)
+
+Pedido del usuario: campo **Caption** en el formulario de la pieza, aparte del «Copy / texto y elementos interactivos», con texto enriquecido.
+- **BD**: `mercadeo_parrilla_piezas.caption text NOT NULL DEFAULT ''` (CHECK ≤ 8.000 caracteres contando las marcas). La bitácora anota `caption` como cambio
+  (sin el texto, igual que el copy) y `mercadeo_parrilla_brief()` agrega «Caption:» sin marcas al brief de la tarea del Tablero (se arma al crear la tarea).
+- **Se guarda como TEXTO con marcas, nunca como HTML** (así no se guarda ni se pinta HTML ajeno): `**negrita**`, `*cursiva*`, `***ambas***`, la viñeta es el carácter
+  «• » al inicio de la línea, y un asterisco o una barra invertida que la persona escribió van escapados (`\*`, `\\`). Las marcas se leen como interruptores dentro de
+  cada línea (el orden no importa); una marca que no se cierra en su línea es literal. Toda la conversión vive en `parrillas-lib.js` (`captionTramos` / `captionTexto`,
+  `captionHtml`, `captionPlano`, `captionCanon`, `captionDeDom`, `captionDeCelda`, `captionACelda`); el brief en SQL reproduce el quitado de marcas.
+- **Editor** (`parrillas.js`, bloque «Caption: editor de texto enriquecido»; `#z-caption` es un `contenteditable`): barra con Negrita, Cursiva (también Ctrl+B / Ctrl+I),
+  Viñeta (pone o quita «• » al inicio del párrafo), Quitar formato y una paleta de emojis; Ctrl+U se bloquea (el subrayado no se guarda). **Pegar** desde Word / Google Docs /
+  una página conserva solo texto, negrita, cursiva y saltos de línea (el HTML pegado pasa por `DOMParser` + `captionDeDom` y se vuelve a pintar escapado; imágenes, scripts y
+  enlaces se descartan). Contador de caracteres de texto con aviso pasados 2.200 (Instagram) y bloqueo al guardar pasados 8.000 con marcas. «📋 Copiar caption» lo copia sin
+  marcas (está en la lista blanca de `solo-lectura.js`). Guardar sin tocarlo no lo reenvía (`igual` compara con `captionCanon`). Con la parrilla cerrada o para el Lector, el
+  editor queda de solo lectura y sin barra.
+- **Tabla, búsqueda, PDF y Excel**: la celda «Copy / texto · caption» muestra el caption debajo del copy (etiqueta «Caption»); el buscador lo incluye; el PDF lo pone en la
+  columna «Copy / texto y caption». El **Excel** tiene la columna **CAPTION** junto al copy (I; Estado, Redes, Responsable y Link se corren a J–M) con negrita y cursiva
+  REALES de Excel (texto enriquecido de la celda); al importar, la columna se reconoce por el título «CAPTION» y el formato de la celda vuelve a marcas. El Excel de
+  agosto (sin esa columna) se importa igual que antes, con el caption vacío.
+- Probado: la migración en SQL en una transacción revertida (guardar, vacío por defecto, > 8.000, bitácora, brief sin marcas, sin caption no sale en el brief, Lector no edita)
+  y una prueba de humo revertida tras aplicarla; las conversiones en Node (50 casos: marcas pegadas, anidadas, sin cerrar, escapes, ida y vuelta, celdas de Excel); la interfaz con el
+  arnés y el Supabase simulado (escribir con teclado y barra, viñeta que pone y quita, emojis, Ctrl+U, pegar HTML de Google Docs con `<img onerror>`/`<script>`/enlace y texto plano
+  con asteriscos, guardar y reabrir sin reenvío, búsqueda, duplicar, 8.001 y 2.300 caracteres, Lector, exportar a Excel → importar como otra parrilla, PDF, Excel de agosto, celular).
+  **No probado con una sesión real.**
+
 ## Encuestas > pestaña Indicadores
 
 `panel/encuestas.html` + `js/panel/encuestas.js` tienen dos pestañas (Respuestas / Indicadores; `#indicadores` abre la segunda).

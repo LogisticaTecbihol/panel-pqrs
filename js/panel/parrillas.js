@@ -385,7 +385,7 @@
       if (fe && fe !== 'pendientes' && fe !== 'atrasadas' && z.estado !== fe) return false;
       if (fr === '__sin' && z.responsable) return false;
       if (fr && fr !== '__sin' && z.responsable !== fr) return false;
-      if (fb && P.sinTildes([z.tema, z.texto, z.pilar, z.formato, z.publico, z.objetivo].join(' ')).indexOf(fb) < 0) return false;
+      if (fb && P.sinTildes([z.tema, z.texto, P.captionPlano(z.caption), z.pilar, z.formato, z.publico, z.objetivo].join(' ')).indexOf(fb) < 0) return false;
       return true;
     });
   }
@@ -424,7 +424,8 @@
       '<td class="pr-c-formato">' + esc(z.formato) + '</td>' +
       '<td class="pr-c-publico">' + esc(z.publico) + '</td>' +
       '<td class="pr-c-objetivo"><div class="pr-clamp">' + esc(z.objetivo) + '</div></td>' +
-      '<td class="pr-c-copy"><div class="pr-clamp pr-clamp-4">' + (z.texto ? P.copyHtml(z.texto) : '<span class="mk-sin">Sin copy</span>') + '</div></td>' +
+      '<td class="pr-c-copy"><div class="pr-clamp pr-clamp-4">' + (z.texto ? P.copyHtml(z.texto) : '<span class="mk-sin">Sin copy</span>') + '</div>' +
+        (z.caption ? '<div class="pr-cap-mini"><span class="pr-cap-tag">Caption</span><div class="pr-clamp">' + P.captionHtml(z.caption) + '</div></div>' : '') + '</td>' +
       '<td class="pr-c-estado">' + estadoBadge(z.estado) + (z.responsable ? '<div class="ef-help">' + esc(nombreDe(z.responsable)) + '</div>' : '') +
         (extras ? '<div class="pr-extras">' + extras + '</div>' : '') + '</td>' +
       '</tr>';
@@ -451,7 +452,7 @@
     $('pr-semanas').innerHTML = '<div class="card"><div class="table-wrap pr-tabla-wrap"><table class="pr-tabla"><thead><tr>' +
       '<th class="pr-c-fecha">Fecha</th><th class="pr-c-canal">Canal / redes</th><th class="pr-c-tema">Producto / tema · pilar</th>' +
       '<th class="pr-c-formato">Formato</th><th class="pr-c-publico">Público objetivo</th><th class="pr-c-objetivo">Objetivo de la pieza</th>' +
-      '<th class="pr-c-copy">Copy / texto</th><th class="pr-c-estado">Estado</th></tr></thead><tbody>' + filas + '</tbody></table></div></div>' +
+      '<th class="pr-c-copy">Copy / texto · caption</th><th class="pr-c-estado">Estado</th></tr></thead><tbody>' + filas + '</tbody></table></div></div>' +
       (piezas.length ? '' : '<div class="pr-ayuda">' + (ed ? 'Agrega la primera pieza con «➕ Nueva pieza» o con «➕ Pieza» en la semana que corresponda.' : 'Esta parrilla aún no tiene piezas.') + '</div>');
   }
 
@@ -498,7 +499,7 @@
   var CAMPO_T = {
     marca: 'marca', estrategia: 'estrategia', seccion_permanente: 'sección permanente', audiencia: 'audiencia', productos_clave: 'productos clave',
     redes: 'redes', pilares: 'pilares', fecha: 'fecha', hora: 'hora', canal: 'canal', tema: 'tema', pilar: 'pilar', formato: 'formato',
-    publico: 'público', objetivo: 'objetivo', texto: 'copy', responsable: 'responsable', link_publicacion: 'link', publicada_fecha: 'fecha de publicación',
+    publico: 'público', objetivo: 'objetivo', texto: 'copy', caption: 'caption', responsable: 'responsable', link_publicacion: 'link', publicada_fecha: 'fecha de publicación',
   };
   function valorBit(k, v) {
     if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) return '—';
@@ -850,6 +851,7 @@
     pintarPublico('z-publico', 'z-publico-otro', 'z-pub', b.publico);
     $('z-objetivo').value = b.objetivo || '';
     $('z-texto').value = b.texto || '';
+    pintarCaption(b.caption || '', ed);
     $('z-link').value = z ? (z.link_publicacion || '') : '';
     $('z-pubfecha').max = hoy;
     $('z-pubfecha').value = z && z.publicada_fecha ? z.publicada_fecha : (fecha < hoy ? fecha : hoy);
@@ -916,13 +918,130 @@
     showToast('📋 Texto copiado (sin asteriscos), listo para pegar en la red social');
   }
 
+  // ── Caption: editor de texto enriquecido (migración 0054) ──
+  // Se guarda como texto con marcas (**negrita**, *cursiva*, «• »): P.captionDeDom lo lee del editor y P.captionHtml lo vuelve a
+  // pintar escapado. Nunca se guarda ni se pega HTML ajeno: lo pegado pasa por la misma conversión.
+  var EMOJIS = ['🌱', '🌿', '🌾', '🍃', '🌳', '🌽', '☕', '🍅', '🥑', '🍓', '🍌', '🥔', '💧', '☀️', '🌦️', '🐝', '🚜', '👨‍🌾', '👩‍🌾', '🧪',
+    '🔬', '📈', '💪', '✅', '✨', '⭐', '🔥', '👉', '👇', '📍', '📞', '📲', '💬', '🛒', '🤝', '🙌', '👏', '😊', '❤️', '💚'];
+  var capRango = null;   // última selección dentro del editor: los botones de la barra la usan aunque se pulsen con el teclado
+  function capEl() { return $('z-caption'); }
+  // Por el atributo (isContentEditable da false mientras el modal está oculto).
+  function capEditable() { return capEl().getAttribute('contenteditable') === 'true'; }
+  function enCaption(n) { var el = capEl(); return !!n && (n === el || el.contains(n)); }
+  function leerCaption() { return P.captionDeDom(capEl()); }
+  function pintarCaption(md, ed) {
+    var el = capEl();
+    el.innerHTML = P.captionHtml(md, true);
+    el.contentEditable = ed ? 'true' : 'false';
+    el.setAttribute('aria-readonly', ed ? 'false' : 'true');
+    $('z-caption-barra').style.display = ed ? '' : 'none';
+    $('z-caption-box').classList.toggle('solo-lectura', !ed);
+    emojis(false);
+    capRango = null;
+    contarCaption();
+  }
+  function contarCaption() {
+    var md = leerCaption(), n = P.captionPlano(md).length, max = P.LIMITES.caption;
+    capEl().classList.toggle('vacio', !md && capEditable());
+    $('z-caption-ct').innerHTML = (md ? n + ' caracteres' : (capEditable() ? '' : '<span class="mk-sin">Sin caption</span>')) +
+      (n > 2200 ? ' · <span class="mk-warn" style="display:inline">Instagram admite hasta 2.200 caracteres en el texto de una publicación</span>' : '') +
+      (md.length > max ? ' · <span class="mk-warn" style="display:inline">Supera el máximo de ' + max.toLocaleString('es-CO') + ' caracteres (contando el formato): así no se puede guardar</span>' : '');
+    estadoBarra();
+  }
+  function estadoBarra() {
+    var sel = window.getSelection(), dentro = sel && sel.rangeCount && enCaption(sel.anchorNode);
+    ['bold', 'italic'].forEach(function (c) {
+      var b = document.querySelector('#z-caption-barra [data-rte="' + c + '"]'), on = false;
+      if (dentro) { try { on = document.queryCommandState(c); } catch (_e) { on = false; } }
+      b.classList.toggle('on', !!on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  // Devuelve el foco al editor con la última selección (o el cursor al final si nunca se tocó).
+  function capFoco() {
+    var el = capEl(), sel = window.getSelection(), r = capRango;
+    el.focus();
+    if (!r || !enCaption(r.startContainer) || !enCaption(r.endContainer)) {
+      r = document.createRange();
+      r.selectNodeContents(el);
+      r.collapse(false);
+    }
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+  // Pone o quita «• » al inicio del párrafo donde está el cursor.
+  function capVineta() {
+    var sel = window.getSelection();
+    if (!sel.rangeCount || !enCaption(sel.anchorNode)) return;
+    if (sel.modify) {
+      var movio = true;
+      sel.collapseToStart();
+      try { sel.modify('move', 'backward', 'paragraphboundary'); } catch (_e) { try { sel.modify('move', 'backward', 'lineboundary'); } catch (_e2) { movio = false; } }
+      if (movio) {
+        try { sel.modify('extend', 'forward', 'character'); sel.modify('extend', 'forward', 'character'); } catch (_e3) { /* sin extender */ }
+        if (sel.toString() === '• ') { document.execCommand('delete', false, null); return; }
+        sel.collapseToStart();
+      }
+    }
+    document.execCommand('insertText', false, '• ');
+  }
+  function capComando(c) {
+    if (!editable() || !capEditable()) return;
+    if (c === 'emojis') { emojis($('z-caption-emojis').style.display === 'none'); return; }
+    capFoco();
+    try { document.execCommand('styleWithCSS', false, false); } catch (_e) { /* navegador sin la opción */ }
+    if (c === 'bold' || c === 'italic') document.execCommand(c, false, null);
+    else if (c === 'limpiar') document.execCommand('removeFormat', false, null);
+    else if (c === 'vineta') capVineta();
+    contarCaption();
+  }
+  function emojis(on) {
+    var box = $('z-caption-emojis');
+    if (on && !box.innerHTML) {
+      box.innerHTML = EMOJIS.map(function (e) { return '<button type="button" data-emoji="' + esc(e) + '" aria-label="Insertar ' + esc(e) + '">' + esc(e) + '</button>'; }).join('');
+    }
+    box.style.display = on ? '' : 'none';
+    $('z-caption-emojis-btn').setAttribute('aria-expanded', on ? 'true' : 'false');
+  }
+  function insertarEmoji(e) {
+    if (!editable() || !capEditable()) return;
+    capFoco();
+    document.execCommand('insertText', false, e);
+    contarCaption();
+  }
+  // Pegar: lo copiado de Word, Google Docs o una página conserva solo texto, negrita, cursiva y saltos de línea.
+  function capPegar(dt) {
+    var html = dt ? dt.getData('text/html') : '', t = dt ? dt.getData('text/plain') : '';
+    if (html) {
+      var md = P.captionDeDom(new DOMParser().parseFromString(html, 'text/html').body, true);
+      if (md) { document.execCommand('insertHTML', false, P.captionHtml(md)); contarCaption(); return; }
+    }
+    if (t) { document.execCommand('insertText', false, t.replace(/\r\n?/g, '\n')); contarCaption(); }
+  }
+  async function copiarCaption() {
+    var t = P.captionPlano(leerCaption());
+    if (!t) { showToast('No hay caption para copiar', '#e67e22'); return; }
+    try {
+      await navigator.clipboard.writeText(t);
+    } catch (_e) {
+      var ta = document.createElement('textarea');
+      ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (_e2) { ok = false; }
+      ta.remove();
+      if (!ok) { showToast('El navegador no dejó copiar: selecciona el texto y usa Ctrl+C', '#e67e22'); return; }
+    }
+    showToast('📋 Caption copiado, listo para pegar en la red social');
+  }
+
   function leerPieza() {
     var estado = $('z-estado').value, pil = $('z-pilar').value;
     return {
       fecha: $('z-fecha').value, hora: $('z-hora').value || null, canal: $('z-canal').value, redes: marcados('z-red'),
       tema: $('z-tema').value.trim(), pilar: pil && pil !== '__nuevo' ? pil : null,
       formato: leerFormato(), publico: leerPublico('z-pub', 'z-publico-otro'), objetivo: $('z-objetivo').value.trim(), texto: $('z-texto').value.trim(),
-      estado: estado, responsable: $('z-resp').value || null, link_publicacion: $('z-link').value.trim() || null,
+      caption: leerCaption(), estado: estado, responsable: $('z-resp').value || null, link_publicacion: $('z-link').value.trim() || null,
       publicada_fecha: estado === 'publicada' ? ($('z-pubfecha').value || hoy) : null,
     };
   }
@@ -932,6 +1051,7 @@
     if (!d.redes.length) return ['Marca al menos una red social', 'z-redes'];
     if ($('z-formato').value === '__otro' && !d.formato) return ['Escribe el formato o elige uno de la lista', 'z-formato-otro'];
     if (otroSinTexto('z-pub', 'z-publico-otro')) return ['Escribe el otro público o desmarca «Otro»', 'z-publico-otro'];
+    if (d.caption.length > P.LIMITES.caption) return ['El caption es demasiado largo: máximo ' + P.LIMITES.caption.toLocaleString('es-CO') + ' caracteres (contando el formato)', 'z-caption'];
     if (CAT.CON_COPY.indexOf(d.estado) >= 0 && !d.texto) return ['Escribe el copy antes de pasar la pieza a «' + P.etiqueta(CAT.ESTADOS, d.estado) + '»', 'z-texto'];
     if (d.estado === 'publicada' && d.publicada_fecha > hoy) return ['La fecha de publicación no puede ser futura', 'z-pubfecha'];
     if (d.link_publicacion && !/^https?:\/\/\S+$/i.test(d.link_publicacion)) return ['El link debe empezar por https:// (cópialo de la publicación)', 'z-link'];
@@ -939,6 +1059,7 @@
   }
   function igual(k, a, b) {
     if (k === 'publico') return P.publicoNormal(a) === P.publicoNormal(b);
+    if (k === 'caption') return P.captionCanon(a) === P.captionCanon(b);
     if (k === 'redes') return (a || []).join('|') === (b || []).join('|');
     if (k === 'hora') return hhmm(a) === hhmm(b);
     return (a === null || a === undefined ? '' : String(a)) === (b === null || b === undefined ? '' : String(b));
@@ -1725,6 +1846,7 @@
     'pilar-crear': crearPilarDesdePieza,
     'vista-previa': function () { previa($('z-previa').style.display === 'none'); },
     'copiar-copy': copiarCopy,
+    'copiar-caption': copiarCaption,
     'adj-abrir': function (id, el) { abrirAdjunto(el.getAttribute('data-path')); },
     'adj-eliminar': function (id) { eliminarAdjunto(Number(id)); },
     'comentar-pieza': function () { comentar(true); },
@@ -1781,6 +1903,23 @@
     if (e.target.checked) $(otro).focus(); else $(otro).value = '';
   });
   $('z-texto').addEventListener('input', contarCopy);
+  // Caption: barra de formato (mousedown sin quitar el foco del editor), emojis, pegar y atajos.
+  $('z-caption-barra').addEventListener('mousedown', function (e) { if (e.target.closest('[data-rte]')) e.preventDefault(); });
+  $('z-caption-barra').addEventListener('click', function (e) { var b = e.target.closest('[data-rte]'); if (b) capComando(b.getAttribute('data-rte')); });
+  $('z-caption-emojis').addEventListener('mousedown', function (e) { if (e.target.closest('[data-emoji]')) e.preventDefault(); });
+  $('z-caption-emojis').addEventListener('click', function (e) { var b = e.target.closest('[data-emoji]'); if (b) insertarEmoji(b.getAttribute('data-emoji')); });
+  capEl().addEventListener('input', contarCaption);
+  capEl().addEventListener('paste', function (e) { e.preventDefault(); if (capEditable()) capPegar(e.clipboardData); });
+  capEl().addEventListener('drop', function (e) { e.preventDefault(); if (capEditable()) { capFoco(); capPegar(e.dataTransfer); } });
+  capEl().addEventListener('keydown', function (e) {
+    // Subrayado y demás formatos no se guardan: mejor que no aparezcan.
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[uU]$/.test(e.key)) e.preventDefault();
+  });
+  try { document.execCommand('defaultParagraphSeparator', false, 'div'); } catch (_e) { /* sin la opción */ }
+  document.addEventListener('selectionchange', function () {
+    var sel = window.getSelection();
+    if (sel && sel.rangeCount && enCaption(sel.anchorNode)) { capRango = sel.getRangeAt(0).cloneRange(); estadoBarra(); }
+  });
   $('z-files').addEventListener('change', function () { subirArchivos(this.files, this); });
   $('i-file').addEventListener('change', function () { leerArchivoImport(this.files[0]); });
   ['i-empresa', 'i-mes', 'i-pasadas'].forEach(function (id) { $(id).addEventListener('change', previsualizarImport); });
@@ -1790,7 +1929,7 @@
   ['ki-empresa', 'ki-desde', 'ki-hasta'].forEach(function (id) { $(id).addEventListener('change', renderIndicadores); });
   MODAL.onClose = function (id) {
     if (id === 'fichas-overlay') cerrarFormFicha();
-    if (id === 'pieza-overlay') { piezaId = null; piezaOrig = null; previa(false); }
+    if (id === 'pieza-overlay') { piezaId = null; piezaOrig = null; previa(false); emojis(false); capRango = null; }
     if (id === 'importar-overlay') importado = null;
   };
   window.addEventListener('popstate', function () {

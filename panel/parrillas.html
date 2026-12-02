@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mercadeo — Parrillas de contenido</title>
-<link rel="stylesheet" href="../css/panel.css?v=20261202c">
+<link rel="stylesheet" href="../css/panel.css?v=20261202d">
 </head>
 <body data-modulo="mercadeo" class="pr-page">
   <div class="header">
@@ -223,6 +223,24 @@
             <textarea class="ef pr-copy" id="z-texto" rows="9" maxlength="6000" placeholder="Texto de la publicación. **así** queda en negrita y *así* en cursiva en la vista previa (al copiarlo se quitan los asteriscos)."></textarea>
             <div class="pr-copy-previa" id="z-previa" style="display:none"></div>
             <div class="ef-help" id="z-texto-ct"></div></div>
+          <div style="grid-column:1/-1">
+            <div class="pr-copy-head"><span class="ef-label" id="z-caption-label">Caption</span>
+              <span class="pr-copy-btns">
+                <button type="button" class="btn-secondary pr-btn" data-act="copiar-caption" title="Copia el caption como texto, listo para pegar en Instagram o Facebook (la negrita y la cursiva no pasan a la red social)">📋 Copiar caption</button>
+              </span></div>
+            <div class="pr-rte" id="z-caption-box">
+              <div class="pr-rte-barra" id="z-caption-barra" role="toolbar" aria-label="Formato del caption">
+                <button type="button" data-rte="bold" title="Negrita (Ctrl+B)" aria-label="Negrita"><b>B</b></button>
+                <button type="button" data-rte="italic" title="Cursiva (Ctrl+I)" aria-label="Cursiva"><i>I</i></button>
+                <button type="button" data-rte="vineta" title="Pone o quita «• » al inicio de la línea" aria-label="Viñeta">• Viñeta</button>
+                <button type="button" data-rte="limpiar" title="Quita la negrita y la cursiva de lo seleccionado" aria-label="Quitar formato">⌫ Quitar formato</button>
+                <button type="button" data-rte="emojis" id="z-caption-emojis-btn" aria-expanded="false" aria-controls="z-caption-emojis" title="Insertar un emoji (también: tecla Windows + punto)">😊 Emojis</button>
+              </div>
+              <div class="pr-rte-emojis" id="z-caption-emojis" style="display:none" role="group" aria-label="Emojis"></div>
+              <div class="pr-rte-area" id="z-caption" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="z-caption-label"
+                data-placeholder="Texto que acompaña la publicación en la red social. Usa la barra (o Ctrl+B / Ctrl+I) para negrita y cursiva."></div>
+            </div>
+            <div class="ef-help" id="z-caption-ct"></div></div>
           <div><label class="ef-label" for="z-estado">Estado *</label><select class="ef" id="z-estado"></select>
             <div class="ef-help">Desde «Por aprobar» el copy es obligatorio.</div></div>
           <div><label class="ef-label" for="z-resp">Responsable</label><select class="ef" id="z-resp"></select></div>
@@ -397,9 +415,9 @@
   <script src="../js/shared/modal.js?v=20261006"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
-  <script src="../js/panel/parrillas-lib.js?v=20261202c"></script>
+  <script src="../js/panel/parrillas-lib.js?v=20261202d"></script>
   <script src="../js/panel/auth.js?v=20261123"></script>
-  <script src="../js/shared/solo-lectura.js?v=20261202b"></script>
-  <script src="../js/panel/parrillas.js?v=20261202c"></script>
+  <script src="../js/shared/solo-lectura.js?v=20261202d"></script>
+  <script src="../js/panel/parrillas.js?v=20261202d"></script>
 </body>
 </html>

@@ -777,6 +777,23 @@ a.pr-mini:hover { text-decoration: underline; }
 .pr-copy-btns { display: flex; gap: 6px; margin-bottom: 4px; }
 .pr-copy { line-height: 1.45; }
 .pr-copy-previa { border: 1px solid #cbd5e0; border-radius: 6px; padding: 10px 12px; background: #fafafa; font-size: 0.86rem; line-height: 1.5; max-height: 360px; overflow: auto; overflow-wrap: anywhere; }
+/* Caption: editor de texto enriquecido (se guarda como texto con marcas, migración 0054) */
+.pr-rte { border: 1px solid #cbd5e0; border-radius: 6px; background: #fff; transition: border-color 0.2s; }
+.pr-rte:focus-within { border-color: #1a5276; }
+.pr-rte-barra { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px 6px; border-bottom: 1px solid #edf2f7; background: #f7fafc; border-radius: 6px 6px 0 0; }
+.pr-rte-barra button { border: 1px solid transparent; background: none; border-radius: 5px; padding: 3px 9px; font-size: 0.8rem; color: #2d3748; cursor: pointer; font-family: inherit; min-width: 30px; }
+.pr-rte-barra button:hover { background: #e2e8f0; }
+.pr-rte-barra button:focus-visible { outline: 2px solid #1a5276; outline-offset: 1px; }
+.pr-rte-barra button.on { background: #dbeafe; border-color: #93c5fd; color: #1e3a8a; }
+.pr-rte-emojis { display: flex; flex-wrap: wrap; gap: 2px; padding: 6px; border-bottom: 1px solid #edf2f7; }
+.pr-rte-emojis button { border: none; background: none; font-size: 1.15rem; line-height: 1; padding: 4px 5px; border-radius: 5px; cursor: pointer; }
+.pr-rte-emojis button:hover, .pr-rte-emojis button:focus-visible { background: #edf2f7; }
+.pr-rte-area { position: relative; min-height: 140px; max-height: 380px; overflow: auto; padding: 9px 12px; font-size: 0.86rem; line-height: 1.5; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; color: #1a202c; }
+.pr-rte-area.vacio::before { content: attr(data-placeholder); position: absolute; left: 12px; right: 12px; top: 9px; color: #a0aec0; pointer-events: none; }
+.pr-rte.solo-lectura { background: #f7fafc; }
+.pr-rte.solo-lectura .pr-rte-area { min-height: 0; cursor: default; }
+.pr-cap-mini { margin-top: 6px; padding-top: 5px; border-top: 1px dashed #e2e8f0; }
+.pr-cap-tag { display: inline-block; font-size: 0.64rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; color: #6b46c1; background: #f3f0ff; border-radius: 4px; padding: 0 5px; margin-bottom: 2px; }
 /* Importar */
 .pr-i-tabla { max-height: 320px; overflow: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
 .pr-i-avisos ul { margin: 6px 0 0 18px; }

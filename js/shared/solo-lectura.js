@@ -20,7 +20,7 @@
       'evento-asistentes', 'chk-adj-abrir', 'adj-abrir', 'motivo-cerrar', 'foto-abrir', 'fotos-reintentar', 'cierre-volver'],
     'crm.html': ['tab', 'leads-limpiar', 'quitar-filtro-actividad', 'lead-ver', 'act-ver-leads', 'pr-ver'],
     'indicadores.html': ['preset', 'actualizar'],
-    'parrillas.html': ['volver', 'reintentar-parrilla', 'parrilla-abrir', 'vista', 'filtros-limpiar', 'pieza-abrir', 'vista-previa', 'copiar-copy',
+    'parrillas.html': ['volver', 'reintentar-parrilla', 'parrilla-abrir', 'vista', 'filtros-limpiar', 'pieza-abrir', 'vista-previa', 'copiar-copy', 'copiar-caption',
       'adj-abrir', 'exportar-excel', 'exportar-pdf', 'lista-vista', 'fichas-abrir', 'ficha-ver', 'ficha-cancelar'],
   };
   var SELECTOR_CAMPOS = '.overlay input, .overlay select, .overlay textarea';

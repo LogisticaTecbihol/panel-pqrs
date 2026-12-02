@@ -45,7 +45,7 @@ var PARRILLAS = (function () {
   };
   var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   var DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-  var LIMITES = { tema: 300, formato: 150, publico: 300, objetivo: 1000, texto: 6000, pilar: 100, marca: 150, estrategia: 1000, seccion: 300, audiencia: 300, productos: 500 };
+  var LIMITES = { tema: 300, formato: 150, publico: 300, objetivo: 1000, texto: 6000, caption: 8000, pilar: 100, marca: 150, estrategia: 1000, seccion: 300, audiencia: 300, productos: 500 };
 
   function etiqueta(lista, k) { var c = lista.filter(function (x) { return x[0] === k; })[0]; return c ? c[1] : k; }
   function p2(n) { return String(n).padStart(2, '0'); }
@@ -153,6 +153,152 @@ var PARRILLAS = (function () {
     return String(t || '').replace(/\*\*([^\n]+?)\*\*/g, '$1').replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, '$1$2');
   }
 
+  // ══════════════ Caption (texto enriquecido, migración 0054) ══════════════
+  // En pantalla es un editor con negrita, cursiva, viñetas y emojis; se guarda como TEXTO con marcas, nunca como HTML:
+  // **negrita**, *cursiva*, ***las dos***; la viñeta es el carácter «• » al inicio de la línea. Las marcas se leen como
+  // interruptores (** cambia la negrita, * la cursiva, *** las dos) dentro de cada línea; una marca que no se cierra en su línea
+  // es un asterisco literal. Así el orden de las marcas no importa y lo que escribe el editor siempre se vuelve a leer igual.
+  // Un asterisco o una barra invertida que la persona ESCRIBIÓ se guardan escapados (\* y \\) para no confundirlos con marcas.
+  // Texto con marcas → líneas de tramos [{ t, b, i }].
+  function captionTramos(md) {
+    return String(md || '').replace(/\r\n?/g, '\n').split('\n').map(function (linea) {
+      var partes = linea.split(/(\\[\\*]|\*+)/);   // índices impares = escapes o corridas de asteriscos
+      function marca(k) { return partes[k].charAt(0) === '*' ? partes[k].length : 0; }
+      var cb = 0, ci = 0, k, n;
+      for (k = 1; k < partes.length; k += 2) {
+        n = marca(k);
+        if (n === 2 || n === 3) cb++;
+        if (n === 1 || n === 3) ci++;
+      }
+      var sinB = -1, sinI = -1;   // la última marca de un estilo que queda impar se toma literal
+      if (cb % 2) for (k = partes.length - 2; k > 0; k -= 2) { n = marca(k); if (n === 2 || n === 3) { sinB = k; break; } }
+      if (ci % 2) for (k = partes.length - 2; k > 0; k -= 2) { n = marca(k); if (n === 1 || n === 3) { sinI = k; break; } }
+      var b = false, i = false, tramos = [];
+      function poner(t) {
+        if (!t) return;
+        var u = tramos[tramos.length - 1];
+        if (u && u.b === b && u.i === i) u.t += t; else tramos.push({ t: t, b: b, i: i });
+      }
+      partes.forEach(function (p, j) {
+        if (!(j % 2)) { poner(p); return; }
+        if (p.charAt(0) === '\\') { poner(p.charAt(1)); return; }
+        var n = p.length;
+        if (n > 3) { poner(p); return; }
+        var tb = (n === 2 || n === 3) && j !== sinB, ti = (n === 1 || n === 3) && j !== sinI;
+        poner(((n === 2 || n === 3) && !tb ? '**' : '') + ((n === 1 || n === 3) && !ti ? '*' : ''));
+        if (tb) b = !b;
+        if (ti) i = !i;
+      });
+      return tramos;
+    });
+  }
+  // Líneas de tramos → texto con marcas. Los espacios de los bordes quedan fuera de las marcas («**hola** mundo»), los espacios
+  // al final de cada línea y las líneas vacías del principio y del final se quitan.
+  function captionTexto(lineas) {
+    return lineas.map(function (tramos) {
+      var s = '', b = false, i = false, pend = '';
+      tramos.forEach(function (r) {
+        var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(r.t || '');
+        if (!m[2]) { pend += r.t || ''; return; }
+        var cierra = (i && !r.i ? '*' : '') + (b && !r.b ? '**' : ''), abre = (r.b && !b ? '**' : '') + (r.i && !i ? '*' : '');
+        s += cierra + pend + m[1] + abre + m[2].replace(/[\\*]/g, '\\$&');
+        b = r.b; i = r.i; pend = m[3];
+      });
+      return s + (i ? '*' : '') + (b ? '**' : '');
+    }).join('\n').replace(/^\n+|\n+$/g, '');
+  }
+  // Mismo caption aunque esté escrito distinto (para no reenviar un cambio que solo es de escritura).
+  function captionCanon(md) { return captionTexto(captionTramos(md)); }
+  function captionPlano(md) {
+    return captionTramos(md).map(function (l) { return l.map(function (r) { return r.t; }).join(''); }).join('\n').trim();
+  }
+  // bloques = true: una <div> por línea (así lo arma el editor); si no, líneas separadas con <br> (tabla, vista previa).
+  function captionHtml(md, bloques) {
+    var lineas = captionTramos(md).map(function (tramos) {
+      return tramos.map(function (r) {
+        var h = escHtml(r.t);
+        if (r.i) h = '<i>' + h + '</i>';
+        if (r.b) h = '<b>' + h + '</b>';
+        return h;
+      }).join('');
+    });
+    if (lineas.length === 1 && !lineas[0]) return '';
+    return bloques ? lineas.map(function (h) { return '<div>' + (h || '<br>') + '</div>'; }).join('') : lineas.join('<br>');
+  }
+  // Contenido del editor (contenteditable) → texto con marcas. Solo se toman texto, saltos de línea, negrita y cursiva:
+  // cualquier otro formato (subrayado, colores, enlaces, tamaños) se descarta.
+  // html = true para HTML pegado de otra parte (Word, Google Docs): ahí los saltos y espacios repetidos del código no cuentan.
+  function captionDeDom(raiz, html) {
+    var lineas = [[]];
+    function actual() { return lineas[lineas.length - 1]; }
+    function nueva() { lineas.push([]); }
+    function poner(t, b, i) {
+      t = String(t);
+      if (html) t = t.replace(/[ \t\r\n\f]+/g, ' ');
+      t.replace(/ /g, ' ').split('\n').forEach(function (p, k) {
+        if (k) nueva();
+        if (html && !actual().length) p = p.replace(/^ +/, '');
+        if (!p) return;
+        var l = actual(), u = l[l.length - 1];
+        if (u && u.b === b && u.i === i) u.t += p; else l.push({ t: p, b: b, i: i });
+      });
+    }
+    var BLOQUE = /^(DIV|P|LI|UL|OL|H[1-6]|BLOCKQUOTE|PRE|SECTION|ARTICLE|HEADER|FOOTER|TABLE|TR)$/;
+    function recorrer(n, b, i) {
+      if (n.nodeType === 3) { poner(n.nodeValue, b, i); return; }
+      if (n.nodeType !== 1) return;
+      var tag = n.nodeName;
+      if (tag === 'BR') { nueva(); return; }
+      if (/^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT)$/.test(tag)) return;
+      if (tag === 'B' || tag === 'STRONG') b = true;
+      if (tag === 'I' || tag === 'EM') i = true;
+      var st = n.style;
+      if (st) {
+        var fw = st.fontWeight;
+        if (fw === 'bold' || fw === 'bolder' || +fw >= 600) b = true;
+        else if (fw === 'normal' || fw === 'lighter' || (+fw && +fw < 600)) b = false;
+        if (st.fontStyle === 'italic' || st.fontStyle === 'oblique') i = true;
+        else if (st.fontStyle === 'normal') i = false;
+      }
+      var bloque = BLOQUE.test(tag);
+      if (bloque && actual().length) nueva();
+      if (tag === 'LI') poner('• ', false, false);
+      for (var c = n.firstChild; c; c = c.nextSibling) recorrer(c, b, i);
+      if (bloque && actual().length) nueva();
+    }
+    for (var c = raiz.firstChild; c; c = c.nextSibling) recorrer(c, false, false);
+    return captionTexto(lineas);
+  }
+  // Celda de Excel → texto con marcas (los tramos en negrita/cursiva del Excel se conservan).
+  function captionDeCelda(v) {
+    if (v && typeof v === 'object' && Array.isArray(v.richText)) {
+      var lineas = [[]];
+      v.richText.forEach(function (r) {
+        var f = r.font || {};
+        String(r.text || '').replace(/\r\n?/g, '\n').split('\n').forEach(function (p, k) {
+          if (k) lineas.push([]);
+          if (p) lineas[lineas.length - 1].push({ t: p, b: !!f.bold, i: !!f.italic });
+        });
+      });
+      return captionTexto(lineas);
+    }
+    return captionCanon(txt(valorCelda(v)));
+  }
+  // Texto con marcas → valor de celda de ExcelJS con texto enriquecido (negrita y cursiva de verdad en el Excel).
+  function captionACelda(md) {
+    var runs = [];
+    captionTramos(md).forEach(function (l, k) {
+      if (k) runs.push({ text: '\n' });
+      l.forEach(function (r) {
+        var run = { text: r.t };
+        if (r.b || r.i) run.font = { bold: r.b, italic: r.i };
+        runs.push(run);
+      });
+    });
+    if (!runs.some(function (r) { return r.font; })) return captionPlano(md);
+    return { richText: runs };
+  }
+
   // ══════════════ ExcelJS (se carga al usarlo) ══════════════
   var EXCELJS_URL = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
   var cargandoExcel = null;
@@ -193,6 +339,7 @@ var PARRILLAS = (function () {
     ['formato', function (t) { return t.indexOf('formato') >= 0; }],
     ['publico', function (t) { return t.indexOf('publico') >= 0 || t.indexOf('audiencia') >= 0; }],
     ['objetivo', function (t) { return t.indexOf('objetivo') >= 0; }],
+    ['caption', function (t) { return t.indexOf('caption') >= 0 || t.indexOf('pie de foto') >= 0; }],
     ['texto', function (t) { return t.indexOf('copy') >= 0 || t.indexOf('texto') >= 0; }],
     ['estado', function (t) { return t === 'estado' || t.indexOf('estado') === 0; }],
     ['redes', function (t) { return t.indexOf('redes') >= 0 || t.indexOf('red social') >= 0; }],
@@ -356,6 +503,7 @@ var PARRILLAS = (function () {
         publico: cortar(txt(get('publico')), LIMITES.publico, 'Público', r, res.avisos),
         objetivo: cortar(txt(get('objetivo')), LIMITES.objetivo, 'Objetivo', r, res.avisos),
         texto: cortar(txt(get('texto')), LIMITES.texto, 'Copy', r, res.avisos),
+        caption: cols.caption ? cortar(captionDeCelda(fila.getCell(cols.caption).value), LIMITES.caption, 'Caption', r, res.avisos) : '',
         estadoTexto: txt(get('estado')),
         estado: estadoDe(txt(get('estado'))),
         redes: redesDe(txt(get('redes'))),
@@ -474,7 +622,7 @@ var PARRILLAS = (function () {
         fecha: fIso, hora: p.hora || null, canal: p.canal, redes: p.redes.length ? p.redes : redesDefecto.slice(),
         // Formato y público se llevan a las listas del formulario; un formato que no se reconoce entra tal cual (queda como «Otro»).
         tema: p.tema, pilar: pilar || null, formato: (formatoDe(p.formato) || p.formato).slice(0, LIMITES.formato),
-        publico: publicoNormal(p.publico).slice(0, LIMITES.publico), objetivo: p.objetivo, texto: p.texto,
+        publico: publicoNormal(p.publico).slice(0, LIMITES.publico), objetivo: p.objetivo, texto: p.texto, caption: p.caption || '',
         _formatoTexto: p.formato,
         estado: p.estado, responsable: resp, link_publicacion: p.link || null,
         publicada_fecha: p.estado === 'publicada' ? (fIso < hoy ? fIso : hoy) : null,
@@ -514,13 +662,13 @@ var PARRILLAS = (function () {
     wb.creator = 'Panel de Mercadeo';
     var nomHoja = ('PARRILLA ' + etiquetaEmpresa(par.empresa) + ' - ' + MESES[fecha(par.mes).getMonth()].toUpperCase()).replace(/[\[\]:*?\/\\]/g, '').slice(0, 31);
     var ws = wb.addWorksheet(nomHoja, { views: [{ state: 'frozen', ySplit: 9 }] });
-    [15, 18, 28, 22, 24, 28, 28, 55, 15, 18, 18, 30].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
+    [15, 18, 28, 22, 24, 28, 28, 55, 50, 15, 18, 18, 30].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
     var blanco = { argb: 'FFFFFFFF' };
     var titulo = 'PARRILLA DE CONTENIDO DIGITAL - ' + (par.marca || nombreEmpresa(par.empresa));
-    ws.getCell('B2').value = titulo; ws.mergeCells('B2:L2');
+    ws.getCell('B2').value = titulo; ws.mergeCells('B2:M2');
     ws.getCell('B2').font = { bold: true, size: 14, color: { argb: AZUL } };
     ws.getCell('B3').value = (par.estrategia ? par.estrategia + ' | ' : '') + 'Mes: ' + cap(MESES[fecha(par.mes).getMonth()]) + ' ' + fecha(par.mes).getFullYear();
-    ws.mergeCells('B3:L3');
+    ws.mergeCells('B3:M3');
     ws.getCell('B3').font = { italic: true, color: { argb: 'FF4A5568' } };
     var enc = [
       ['B5', 'MARCA:', 'C5', par.marca || nombreEmpresa(par.empresa), 'C5:D5'], ['E5', 'SECCIÓN PERMANENTE:', 'F5', par.seccion_permanente, 'F5:H5'],
@@ -534,12 +682,12 @@ var PARRILLAS = (function () {
       ws.getCell(e[2]).alignment = { wrapText: true, vertical: 'top' };
     });
     if ((par.pilares || []).length) {
-      ws.getCell('I5').value = 'PILARES:'; ws.getCell('I5').font = { bold: true, color: { argb: AZUL } };
-      ws.getCell('J5').value = par.pilares.join(', '); ws.mergeCells('J5:L6');
-      ws.getCell('J5').alignment = { wrapText: true, vertical: 'top' };
+      ws.getCell('J5').value = 'PILARES:'; ws.getCell('J5').font = { bold: true, color: { argb: AZUL } };
+      ws.getCell('K5').value = par.pilares.join(', '); ws.mergeCells('K5:M6');
+      ws.getCell('K5').alignment = { wrapText: true, vertical: 'top' };
     }
     var TIT = ['FECHA', 'CANAL / TIPO', 'PRODUCTO / TEMA', 'PILAR DE CONTENIDO', 'FORMATO', 'PÚBLICO OBJETIVO', 'OBJETIVO DE LA PIEZA',
-      'COPY / TEXTO Y ELEMENTOS INTERACTIVOS', 'ESTADO', 'REDES', 'RESPONSABLE', 'LINK DE PUBLICACIÓN'];
+      'COPY / TEXTO Y ELEMENTOS INTERACTIVOS', 'CAPTION', 'ESTADO', 'REDES', 'RESPONSABLE', 'LINK DE PUBLICACIÓN'];
     var filaT = ws.getRow(9);
     TIT.forEach(function (t, i) {
       var c = filaT.getCell(i + 1);
@@ -552,7 +700,7 @@ var PARRILLAS = (function () {
       var dePieza = piezas.filter(function (p) { return p.fecha >= s.desde && p.fecha <= s.hasta; });
       var tema = semanas[s.lunes] ? semanas[s.lunes].tema : '';
       if (!dePieza.length && !tema) return;
-      ws.mergeCells('A' + r + ':L' + r);
+      ws.mergeCells('A' + r + ':M' + r);
       var c = ws.getCell('A' + r);
       c.value = '--- SEMANA ' + s.n + ' (' + rangoTxt(s.desde, s.hasta).replace(/ de ([a-z]+)$/, function (_m, mm) { return ' de ' + cap(mm); }) + ')' + (tema ? ' — ' + tema : '') + ' ---';
       c.font = { bold: true, color: blanco }; c.alignment = { wrapText: true, vertical: 'middle' };
@@ -562,14 +710,15 @@ var PARRILLAS = (function () {
       dePieza.forEach(function (p) {
         var fila = ws.getRow(r);
         fila.values = [fechaCorta(p.fecha) + (p.hora ? ' ' + String(p.hora).slice(0, 5) : ''), etiqueta(CAT.CANALES, p.canal), p.tema, p.pilar || '',
-          p.formato, p.publico, p.objetivo, p.texto, etiqueta(CAT.ESTADOS, p.estado),
+          p.formato, p.publico, p.objetivo, p.texto, '', etiqueta(CAT.ESTADOS, p.estado),
           (p.redes || []).map(function (x) { return etiqueta(CAT.REDES, x); }).join(', '), p.responsable ? (nombres[p.responsable] || '') : '', p.link_publicacion || ''];
         fila.eachCell({ includeEmpty: true }, function (cc, n) {
-          if (n > 12) return;
+          if (n > 13) return;
           cc.alignment = { wrapText: true, vertical: 'top' };
           if (p.canal === 'historia') cc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: NARANJA } };
         });
-        if (p.link_publicacion) fila.getCell(12).value = { text: p.link_publicacion, hyperlink: p.link_publicacion };
+        if (p.caption) fila.getCell(9).value = captionACelda(p.caption);
+        if (p.link_publicacion) fila.getCell(13).value = { text: p.link_publicacion, hyperlink: p.link_publicacion };
         r++;
       });
     });
@@ -678,7 +827,8 @@ var PARRILLAS = (function () {
         var fila = [
           L(fechaCorta(p.fecha) + (p.hora ? ' ' + String(p.hora).slice(0, 5) : '')),
           L(etiqueta(CAT.CANALES, p.canal) + '\n' + (p.redes || []).map(function (x) { return etiqueta(CAT.REDES, x); }).join(', ')),
-          L(det.join('\n')), L(p.objetivo), L(copyPlano(p.texto)),
+          L(det.join('\n')), L(p.objetivo),
+          L([copyPlano(p.texto), p.caption ? 'Caption:\n' + captionPlano(p.caption) : ''].filter(Boolean).join('\n\n')),
           L(etiqueta(CAT.ESTADOS, p.estado) + (p.responsable && nombres[p.responsable] ? '\n' + nombres[p.responsable] : '') +
             (p.estado === 'publicada' && p.publicada_fecha ? '\n' + fmtDateOnly(p.publicada_fecha) : '')),
         ];
@@ -689,7 +839,7 @@ var PARRILLAS = (function () {
     if (!body.length) body.push([{ content: 'La parrilla aún no tiene piezas.', colSpan: 6, styles: { halign: 'center', textColor: [113, 128, 150] } }]);
     doc.autoTable({
       startY: y, margin: { left: M, right: M, bottom: 14 }, rowPageBreak: 'auto',
-      head: [['Fecha', 'Canal / redes', 'Producto / tema', 'Objetivo de la pieza', 'Copy / texto', 'Estado']],
+      head: [['Fecha', 'Canal / redes', 'Producto / tema', 'Objetivo de la pieza', 'Copy / texto y caption', 'Estado']],
       body: body,
       styles: { fontSize: 7.2, cellPadding: 1.4, valign: 'top', overflow: 'linebreak', lineColor: [226, 232, 240], lineWidth: 0.1 },
       headStyles: { fillColor: [10, 37, 64], textColor: 255, fontStyle: 'bold' },
@@ -719,7 +869,8 @@ var PARRILLAS = (function () {
   return {
     CAT: CAT, MESES: MESES, LIMITES: LIMITES, etiqueta: etiqueta, iso: iso, fecha: fecha, sinTildes: sinTildes,
     mesTxt: mesTxt, mesSiguiente: mesSiguiente, finDeMes: finDeMes, fechaCorta: fechaCorta, diaCorto: diaCorto, lunesDe: lunesDe,
-    rangoTxt: rangoTxt, semanasDelMes: semanasDelMes, copyHtml: copyHtml, copyPlano: copyPlano, estadoParrillaTxt: estadoParrillaTxt,
+    rangoTxt: rangoTxt, semanasDelMes: semanasDelMes, copyHtml: copyHtml, copyPlano: copyPlano,
+    captionHtml: captionHtml, captionPlano: captionPlano, captionCanon: captionCanon, captionDeDom: captionDeDom, estadoParrillaTxt: estadoParrillaTxt,
     empresaDe: empresaDe, leerExcel: leerExcel, sugerirMes: sugerirMes, armarFechas: armarFechas,
     formatoOpcion: formatoOpcion, formatoDe: formatoDe, publicoPartes: publicoPartes, publicoTexto: publicoTexto, publicoNormal: publicoNormal,
     exportarExcel: exportarExcel, verPdf: verPdf, pdf: pdf,
