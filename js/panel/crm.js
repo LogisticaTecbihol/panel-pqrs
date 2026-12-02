@@ -34,6 +34,8 @@
   var leads = [], seguimientos = [], actividades = [], presupuesto = [], gastos = [], comerciales = [], equipo = [], tareas = [];
   var leadById = {}, segPorLead = {}, actById = {}, presById = {}, gastosPorPres = {};
   var ctxId = null, cierreKind = null, tab = 'leads', actEditId = null, presEditId = null, presDetId = null;
+  // Enlace directo a una pestaña: crm.html#actividades (lo usa Parrillas para abrir el calendario maestro).
+  if (['leads', 'actividades', 'presupuesto', 'indicadores'].indexOf(location.hash.slice(1)) >= 0) tab = location.hash.slice(1);
   var filtroActividadId = null, indMes = null;
 
   function $(id) { return document.getElementById(id); }

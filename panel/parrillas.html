@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mercadeo — Parrillas de contenido</title>
-<link rel="stylesheet" href="../css/panel.css?v=20261202">
+<link rel="stylesheet" href="../css/panel.css?v=20261202b">
 </head>
 <body data-modulo="mercadeo" class="pr-page">
   <div class="header">
@@ -32,6 +32,37 @@
 
     <!-- ══ Lista de parrillas ══ -->
     <div id="vista-lista" style="display:none">
+      <div class="pr-toolbar">
+        <div class="mk-tabs" role="tablist" aria-label="Parrillas o indicadores">
+          <button class="mk-tab active" role="tab" aria-selected="true" data-act="lista-vista" data-id="parrillas">📋 Parrillas</button>
+          <button class="mk-tab" role="tab" aria-selected="false" data-act="lista-vista" data-id="indicadores">📊 Indicadores de cumplimiento</button>
+        </div>
+        <span class="pr-espacio"></span>
+        <button class="btn-secondary pr-btn" data-act="fichas-abrir" title="Catálogo de fichas técnicas de los productos de cada empresa">🧪 Fichas de productos</button>
+      </div>
+
+      <div id="pl-indicadores" style="display:none">
+        <div class="filters">
+          <div class="fg"><label for="ki-empresa">Empresa</label><select id="ki-empresa"><option value="">Todas</option></select></div>
+          <div class="fg"><label for="ki-desde">Desde</label><input type="month" id="ki-desde"></div>
+          <div class="fg"><label for="ki-hasta">Hasta</label><input type="month" id="ki-hasta"></div>
+          <span class="ef-help">Meses de las parrillas (sin las piezas descartadas).</span>
+        </div>
+        <div id="ki-cuerpo"></div>
+        <details class="ind-defs">
+          <summary>¿Cómo se calculan?</summary>
+          <ul>
+            <li><strong>Exigibles:</strong> piezas no descartadas cuya fecha ya pasó, más las que ya se publicaron (aunque su fecha sea futura).</li>
+            <li><strong>Cumplimiento:</strong> publicadas ÷ exigibles. Una pieza de hoy que aún no sale no cuenta como incumplida.</li>
+            <li><strong>A tiempo:</strong> de las publicadas, las que salieron en su fecha o antes (fecha real de publicación ≤ fecha planeada).</li>
+            <li><strong>Atrasadas ahora:</strong> fecha pasada, sin publicar ni descartar (foto de hoy).</li>
+            <li><strong>Parrilla aprobada a tiempo:</strong> aprobada antes del primer día de su mes. Se cuenta sobre las parrillas aprobadas o cerradas.</li>
+            <li>Se calcula en el navegador con lo que hay en las parrillas; las piezas descartadas solo aparecen en «Descartadas».</li>
+          </ul>
+        </details>
+      </div>
+
+      <div id="pl-parrillas">
       <div class="card pr-cobertura" id="pl-cobertura"></div>
 
       <div class="filters">
@@ -56,6 +87,7 @@
           </table>
         </div>
       </div>
+      </div>
     </div>
 
     <!-- ══ Parrilla abierta ══ -->
@@ -70,6 +102,7 @@
       <div id="pr-carga" class="empty" style="display:none">Cargando…</div>
       <div id="pr-cuerpo">
         <div class="card pr-enc" id="pr-encabezado"></div>
+        <div class="card pr-prod-card" id="pr-productos"></div>
         <div class="stats" id="pr-stats"></div>
 
         <div class="pr-toolbar">
@@ -194,7 +227,16 @@
             <input class="ef" id="z-link" maxlength="500" autocomplete="off" inputmode="url" placeholder="https://www.instagram.com/p/…"></div>
         </div>
 
+        <details class="mk-box pr-fichas-ref" id="z-fichas-box" style="margin-bottom:14px">
+          <summary>📚 Fichas de los productos clave del mes <span id="z-fichas-ct"></span></summary>
+          <div id="z-fichas"></div>
+        </details>
+
         <div id="z-existente" style="display:none">
+          <div class="mk-box" id="z-tarea-box" style="margin-bottom:14px">
+            <h4>🗂️ Tarea de diseño en el Tablero</h4>
+            <div id="z-tarea"></div>
+          </div>
           <div class="mk-box" style="margin-bottom:14px">
             <h4>Archivos de la pieza (arte final, borradores…)</h4>
             <div id="z-adjuntos"></div>
@@ -248,6 +290,64 @@
     </div>
   </div>
 
+  <!-- ══ Modal: fichas técnicas de productos (catálogo por empresa, migración 0053) ══ -->
+  <div class="overlay over" id="fichas-overlay" role="dialog" aria-modal="true" aria-labelledby="fichas-titulo">
+    <div class="modal-box" style="max-width:1040px">
+      <div class="mhdr"><div><h2 id="fichas-titulo">🧪 Fichas técnicas de productos</h2><div class="meta">Catálogo por empresa: se agregan a la parrilla de cada mes como «productos clave», con su rol de ese mes.</div></div>
+        <button class="btn-close" data-act="cerrar-modal" data-id="fichas-overlay" aria-label="Cerrar">✕</button></div>
+      <div class="mbody">
+        <div class="filters">
+          <div class="fg"><label for="fx-empresa">Empresa</label><select id="fx-empresa" data-lectura><option value="">Todas</option></select></div>
+          <div class="fg"><label for="fx-buscar">Buscar</label><input type="text" id="fx-buscar" data-lectura placeholder="Producto, registro ICA, composición…"></div>
+          <div class="fg"><label for="fx-inactivas" style="cursor:pointer"><input type="checkbox" id="fx-inactivas" data-lectura> Ver desactivadas</label></div>
+          <button class="btn-primary sm" data-act="ficha-nueva">➕ Nueva ficha</button>
+        </div>
+        <div class="mk-box" id="fx-form" style="display:none;margin-bottom:14px">
+          <h4 id="fx-form-titulo">Nueva ficha</h4>
+          <div class="form-grid">
+            <div><label class="ef-label" for="fx-f-empresa">Empresa *</label><select class="ef" id="fx-f-empresa"></select></div>
+            <div><label class="ef-label" for="fx-f-nombre">Producto *</label><input class="ef" id="fx-f-nombre" maxlength="100" autocomplete="off" placeholder="p. ej. NOI-1"></div>
+            <div><label class="ef-label" for="fx-f-ica">Registro ICA</label><input class="ef" id="fx-f-ica" maxlength="60" autocomplete="off" placeholder="p. ej. ICA 12720"></div>
+            <div style="grid-column:1/-1"><label class="ef-label" for="fx-f-tipo">Tipo de producto</label><input class="ef" id="fx-f-tipo" maxlength="200" autocomplete="off" placeholder="p. ej. Fertilizante compuesto inorgánico concentrado soluble (inductor de resistencia)"></div>
+            <div style="grid-column:1/-1"><label class="ef-label" for="fx-f-comp">Composición principal</label><textarea class="ef" id="fx-f-comp" rows="2" maxlength="1500"></textarea></div>
+            <div style="grid-column:1/-1"><label class="ef-label" for="fx-f-benef">Modo de acción / beneficios clave</label><textarea class="ef" id="fx-f-benef" rows="3" maxlength="2000"></textarea></div>
+            <div style="grid-column:1/-1"><label class="ef-label" for="fx-f-dosis">Dosis</label><input class="ef" id="fx-f-dosis" maxlength="500" autocomplete="off" placeholder="p. ej. 1,65 cc/L (330 cc/200 L)"></div>
+            <div><label class="ef-label" for="fx-f-activo" style="cursor:pointer"><input type="checkbox" id="fx-f-activo" checked> Activa</label>
+              <div class="ef-help">Una ficha desactivada no se puede agregar a parrillas nuevas.</div></div>
+          </div>
+          <div class="mk-actions">
+            <button class="btn-confirm" id="fx-guardar" data-act="ficha-guardar">Guardar ficha</button>
+            <button class="btn-cancel" data-act="ficha-cancelar">Cancelar</button>
+          </div>
+        </div>
+        <div id="fx-estado"></div>
+        <div class="table-wrap">
+          <table class="mk-mini pr-fichas-tabla">
+            <thead><tr><th>Producto</th><th>Empresa</th><th>Tipo / registro ICA</th><th>Composición</th><th>Uso</th><th>Estado</th><th></th></tr></thead>
+            <tbody id="fx-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="mftr"><span class="ef-help">Una ficha que ya usa alguna parrilla no se elimina: se desactiva.</span>
+        <div class="mftr-btns"><button class="btn-cancel" data-act="cerrar-modal" data-id="fichas-overlay">Cerrar</button></div></div>
+    </div>
+  </div>
+
+  <!-- ══ Modal: rol del producto en la parrilla ══ -->
+  <div class="overlay over" id="rol-overlay" role="dialog" aria-modal="true" aria-labelledby="rol-titulo">
+    <div class="modal-box" style="max-width:600px">
+      <div class="mhdr"><div><h2 id="rol-titulo">Rol del producto este mes</h2><div class="meta" id="rol-meta"></div></div>
+        <button class="btn-close" data-act="cerrar-modal" data-id="rol-overlay" aria-label="Cerrar">✕</button></div>
+      <div class="mbody">
+        <label class="ef-label" for="rol-txt">Rol en la sección y efecto sinérgico</label>
+        <textarea class="ef" id="rol-txt" rows="5" maxlength="1500" placeholder="p. ej. Estrella de inducción de resistencia. Al mezclarse con MERO BRIO potencia la respuesta defensiva…"></textarea>
+      </div>
+      <div class="mftr"><span></span>
+        <div class="mftr-btns"><button class="btn-cancel" data-act="cerrar-modal" data-id="rol-overlay">Cancelar</button>
+          <button class="btn-confirm" data-act="pp-rol-guardar">Guardar</button></div></div>
+    </div>
+  </div>
+
   <!-- ══ Modal: importar desde Excel ══ -->
   <div class="overlay" id="importar-overlay" role="dialog" aria-modal="true" aria-labelledby="importar-titulo">
     <div class="modal-box" style="max-width:980px">
@@ -294,9 +394,9 @@
   <script src="../js/shared/modal.js?v=20261006"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
-  <script src="../js/panel/parrillas-lib.js?v=20261202"></script>
+  <script src="../js/panel/parrillas-lib.js?v=20261202b"></script>
   <script src="../js/panel/auth.js?v=20261123"></script>
-  <script src="../js/shared/solo-lectura.js?v=20261202"></script>
-  <script src="../js/panel/parrillas.js?v=20261202"></script>
+  <script src="../js/shared/solo-lectura.js?v=20261202b"></script>
+  <script src="../js/panel/parrillas.js?v=20261202b"></script>
 </body>
 </html>

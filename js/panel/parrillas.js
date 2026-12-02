@@ -28,6 +28,10 @@
   var encModo = null, encPilares = [];
   var semanaLunes = null;
   var importado = null, importArchivo = '';
+  // Fase 2 (migración 0053): fichas de producto, productos clave de la parrilla, tareas del Tablero y calendario maestro.
+  var fichas = [], fichaById = {}, ppTodas = [], fichasError = '';
+  var productos = [], tareasPorPieza = {}, actividad = null, extrasError = '';
+  var listaVista = 'parrillas', fichaEditId = null, rolPpId = null, encCopiarDe = null;
   var recargaTimer = null;
 
   function $(id) { return document.getElementById(id); }
@@ -60,13 +64,21 @@
     try {
       var rs = await Promise.all([
         fetchAll('mercadeo_parrillas', '*', 'id'),
-        fetchAll('mercadeo_parrilla_piezas', 'id,parrilla_id,estado,fecha,formato,publico', 'id'),
+        fetchAll('mercadeo_parrilla_piezas', 'id,parrilla_id,estado,fecha,formato,publico,canal,pilar,redes,responsable,publicada_fecha', 'id'),
         _sb.rpc('list_equipo_mercadeo'),
+        fetchAll('mercadeo_productos_ficha', '*', 'id'),
+        fetchAll('mercadeo_parrilla_productos', 'id,parrilla_id,producto_id', 'id'),
       ]);
       if (rs[0].error) throw rs[0].error;
       if (rs[1].error) throw rs[1].error;
       parrillas = rs[0].data;
       piezasTodas = rs[1].data;
+      // Las fichas son un complemento: si la consulta falla, la página sigue sin ellas y lo dice donde se usan.
+      fichasError = rs[3].error ? errMsg(rs[3].error) : (rs[4].error ? errMsg(rs[4].error) : '');
+      fichas = rs[3].error ? [] : rs[3].data;
+      ppTodas = rs[4].error ? [] : rs[4].data;
+      fichaById = {};
+      fichas.forEach(function (f) { fichaById[f.id] = f; });
       // El directorio es para mostrar nombres: si falla, la página sigue con «Usuario fuera del equipo».
       if (!rs[2].error && rs[2].data) {
         equipo = rs[2].data;
@@ -88,7 +100,8 @@
       $('estado-carga').style.display = 'none';
       rellenarFiltrosLista();
     }
-    if (!actual) { $('vista-lista').style.display = ''; renderLista(); }
+    if (primera) initIndicadores();
+    if (!actual) { $('vista-lista').style.display = ''; renderLista(); if (listaVista === 'indicadores') renderIndicadores(); }
     return true;
   }
 
@@ -195,7 +208,7 @@
   }
 
   function mostrarLista() {
-    actual = null; piezas = []; semanas = {}; adjuntos = {};
+    actual = null; piezas = []; semanas = {}; adjuntos = {}; productos = []; tareasPorPieza = {}; actividad = null;
     document.title = 'Mercadeo — Parrillas de contenido';
     $('vista-parrilla').style.display = 'none';
     $('vista-lista').style.display = '';
@@ -220,6 +233,7 @@
     vista = 'semanas';
     ['z-f-canal', 'z-f-estado', 'z-f-resp', 'z-f-buscar'].forEach(function (k) { $(k).value = ''; });
     $('pr-semanas').innerHTML = ''; $('pr-calendario').innerHTML = ''; $('h-lista').innerHTML = '';
+    productos = []; tareasPorPieza = {}; actividad = null; $('pr-productos').innerHTML = '';
     actual = { id: id, estado: 'cargando' };
     await recargarParrilla(id, true);
   }
@@ -258,11 +272,38 @@
     (rs[2].data || []).forEach(function (s) { semanas[s.lunes] = s; });
     adjuntos = {};
     rs[3].data.forEach(function (a) { (adjuntos[a.pieza_id] = adjuntos[a.pieza_id] || []).push(a); });
+    await cargarExtras(id);
+    if (!actual || actual.id !== id) return false;
     $('pr-carga').style.display = 'none';
     $('pr-cuerpo').style.display = '';
     renderParrilla();
-    if (piezaId && MODAL.isOpen('pieza-overlay')) pintarAdjuntos(piezaId);
+    if (piezaId && MODAL.isOpen('pieza-overlay')) { pintarAdjuntos(piezaId); if (piezaOrig) pintarTarea(piezaOrig); }
     return true;
+  }
+
+  // Productos clave (con su ficha), tareas del Tablero de las piezas y actividad del calendario maestro. Si algo falla, la parrilla
+  // se muestra igual y el aviso sale en la sección afectada.
+  async function cargarExtras(id) {
+    var ids = piezas.map(function (z) { return z.id; });
+    var rs = await Promise.all([
+      _sb.from('mercadeo_parrilla_productos').select('id,parrilla_id,producto_id,rol').eq('parrilla_id', id).order('id', { ascending: true }),
+      ids.length ? fetchAll('mercadeo_tareas', 'id,titulo,estado,parrilla_pieza_id,responsables,fecha_limite', 'id', function (q) { return q.in('parrilla_pieza_id', ids); })
+        : Promise.resolve({ data: [] }),
+      actual.actividad_id ? _sb.from('mercadeo_actividades').select('id,nombre,en_calendario,estado').eq('id', actual.actividad_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+    extrasError = '';
+    productos = rs[0].error ? [] : rs[0].data;
+    if (rs[0].error) extrasError = errMsg(rs[0].error);
+    tareasPorPieza = {};
+    // Por pieza, la tarea abierta o entregada más reciente (una cancelada o rechazada solo si no hay otra).
+    (rs[1].error ? [] : rs[1].data).forEach(function (t) {
+      var ya = tareasPorPieza[t.parrilla_pieza_id];
+      var vale = function (x) { return x.estado !== 'cancelada' && x.estado !== 'rechazada'; };
+      if (!ya || (vale(t) && !vale(ya)) || (vale(t) === vale(ya) && t.id > ya.id)) tareasPorPieza[t.parrilla_pieza_id] = t;
+    });
+    if (rs[1].error) extrasError = extrasError || errMsg(rs[1].error);
+    actividad = rs[2].error ? null : rs[2].data;
   }
 
   function renderParrilla() {
@@ -271,6 +312,7 @@
     $('pr-estado').innerHTML = estadoParBadge(actual.estado);
     renderAcciones();
     renderEncabezado();
+    renderProductos();
     renderStats();
     rellenarFiltrosParrilla();
     $('pr-nueva').style.display = editable() ? '' : 'none';
@@ -320,7 +362,7 @@
         kv('Estrategia', esc(a.estrategia), true) +
         kv('Redes', redes) + kv('Pilares de contenido', pilares) +
       '</div>' +
-      '<div class="pr-enc-pie">' + (aprob ? '<div>' + aprob + '</div>' : '') + auditoriaHtml(a) + '</div>';
+      '<div class="pr-enc-pie">' + (aprob ? '<div>' + aprob + '</div>' : '') + calendarioHtml(a) + auditoriaHtml(a) + '</div>';
   }
 
   function renderStats() {
@@ -391,7 +433,9 @@
   function filaPieza(z) {
     var atr = atrasada(z), adj = (adjuntos[z.id] || []).length;
     var extras = (adj ? '<span class="pr-mini" title="' + adj + ' archivo(s)">📎 ' + adj + '</span>' : '') +
-      (z.link_publicacion ? '<a class="pr-mini" href="' + esc(z.link_publicacion) + '" target="_blank" rel="noopener noreferrer" title="Abrir la publicación">🔗 Ver</a>' : '');
+      (z.link_publicacion ? '<a class="pr-mini" href="' + esc(z.link_publicacion) + '" target="_blank" rel="noopener noreferrer" title="Abrir la publicación">🔗 Ver</a>' : '') +
+      (tareaAbierta(tareasPorPieza[z.id]) ? '<a class="pr-mini" href="mercadeo.html?tarea=' + tareasPorPieza[z.id].id + '" title="Tarea en el Tablero: ' +
+        esc(CAT.TAREA_T[tareasPorPieza[z.id].estado] || '') + '">🗂️ #' + tareasPorPieza[z.id].id + '</a>' : '');
     return '<tr class="pr-fila mk-click c-' + esc(z.canal) + (z.estado === 'descartada' ? ' descartada' : '') + (atr ? ' atrasada' : '') + '" tabindex="0" data-act="pieza-abrir" data-id="' + z.id + '">' +
       '<td class="pr-c-fecha"><strong>' + esc(P.fechaCorta(z.fecha)) + '</strong>' + (z.hora ? '<div class="ef-help">' + esc(hhmm(z.hora)) + '</div>' : '') +
         (atr ? '<div class="pr-atrasada">⚠ Atrasada</div>' : '') + '</td>' +
@@ -511,6 +555,12 @@
       case 'pieza_eliminada': return '🗑 Eliminó la pieza' + pieza + ' (' + esc(P.fechaCorta(d.fecha)) + ' · ' + esc(P.etiqueta(CAT.ESTADOS, d.estado)) + ')';
       case 'adjunto_agregado': return '📎 Adjuntó «' + esc(d.nombre) + '»' + (enPieza ? '' : ' a la pieza' + pieza);
       case 'adjunto_eliminado': return 'Eliminó el archivo «' + esc(d.nombre) + '»' + (enPieza ? '' : ' de la pieza' + pieza);
+      case 'producto':
+        return '🧪 ' + ({ agregado: 'Agregó el producto clave', quitado: 'Quitó el producto clave', rol: 'Cambió el rol del producto' }[d.accion] || 'Producto') + ' «' + esc(d.nombre) + '»';
+      case 'tarea_creada':
+        return '🗂️ Creó la tarea <a href="mercadeo.html?tarea=' + encodeURIComponent(d.tarea_id) + '"><strong>#' + esc(d.tarea_id) + '</strong></a> en el Tablero' + (enPieza ? '' : ' para la pieza' + pieza);
+      case 'calendario':
+        return '📅 Entró al calendario maestro del CRM como <a href="crm.html#actividades">«' + esc(d.nombre) + '»</a>';
       case 'comentario': {
         var z = ev.pieza_id && !enPieza ? piezas.filter(function (x) { return x.id === ev.pieza_id; })[0] : null;
         return '💬 ' + (z ? '<span class="ef-help">Sobre «' + esc(trunc(z.tema, 60)) + '»:</span> ' : '') + '<span style="white-space:pre-wrap">' + esc(d.texto) + '</span>';
@@ -600,6 +650,7 @@
 
   function abrirEncabezado(modo, base) {
     encModo = modo;
+    encCopiarDe = modo === 'duplicar' && base ? base.id : null;
     var nuevo = modo !== 'editar';
     $('p-empresa').innerHTML = '<option value="">Elige la empresa…</option>' + CAT.EMPRESAS.map(function (s) { return '<option value="' + s + '">' + esc(etiquetaEmpresa(s)) + '</option>'; }).join('');
     $('p-empresa').disabled = !nuevo;
@@ -709,6 +760,7 @@
         return;
       }
       MODAL.close('parrilla-overlay');
+      if (encCopiarDe) await copiarProductos(encCopiarDe, ins.data);
       showToast('✅ Parrilla creada');
       await cargarLista(false);
       abrirParrilla(ins.data.id, true);
@@ -794,7 +846,9 @@
     previa(false);
     contarCopy();
     actualizarPubFecha();
+    pintarFichasRef();
     if (z) {
+      pintarTarea(z);
       pintarAdjuntos(z.id);
       cargarBitacoraPieza(z.id);
       $('z-audit').innerHTML = auditoriaHtml(z);
@@ -1029,13 +1083,403 @@
     else renderHistorial();
   }
 
+  // ══════════════ Calendario maestro (migración 0053) ══════════════
+  function calendarioHtml(a) {
+    if (CAT.HOLDING.indexOf(a.empresa) < 0) {
+      return '<div class="pr-cal-info">📅 ' + esc(etiquetaEmpresa(a.empresa)) + ' no está en el calendario maestro del CRM: las tareas de sus piezas cuentan como fuera de calendario.</div>';
+    }
+    if (actividad) {
+      var en = actividad.en_calendario && actividad.estado !== 'cancelada';
+      return '<div class="pr-cal-info' + (en ? ' ok' : '') + '">📅 ' + (en ? 'En el calendario maestro del CRM' : 'Actividad del CRM, fuera del calendario hasta que la parrilla se vuelva a aprobar') +
+        ': <a href="crm.html#actividades">' + esc(actividad.nombre) + '</a>' + (en ? ' · las tareas de diseño de sus piezas cuentan como «Calendario aprobado».' : '') + '</div>';
+    }
+    if (a.actividad_id) return '';
+    return '<div class="pr-cal-info">📅 Al aprobarla entra al calendario maestro del CRM y las tareas de diseño de sus piezas cuentan como «Calendario aprobado».</div>';
+  }
+
+  // ══════════════ Productos clave del mes (fichas, migración 0053) ══════════════
+  function productosConFicha() {
+    return productos.map(function (pp) {
+      var f = fichaById[pp.producto_id] || {};
+      return { id: pp.id, producto_id: pp.producto_id, nombre: f.nombre || ('Ficha #' + pp.producto_id), tipo: f.tipo || '', registro_ica: f.registro_ica || '',
+        composicion: f.composicion || '', beneficios: f.beneficios || '', dosis: f.dosis || '', rol: pp.rol || '', activo: f.activo !== false };
+    });
+  }
+  function fichaDato(lbl, v) {
+    return v ? '<div class="pr-prod-dato"><span>' + esc(lbl) + '</span><div class="pr-clamp" title="' + esc(v) + '">' + esc(v) + '</div></div>' : '';
+  }
+  function renderProductos() {
+    var ed = editable(), lista = productosConFicha(), usados = {};
+    productos.forEach(function (pp) { usados[pp.producto_id] = true; });
+    var disp = fichas.filter(function (f) { return f.empresa === actual.empresa && f.activo && !usados[f.id]; })
+      .sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
+    var add = ed && !fichasError ? '<span class="pr-prod-add"><select class="ef" id="pp-sel" aria-label="Ficha del producto a agregar"><option value="">' +
+        (disp.length ? 'Elige una ficha…' : 'No hay más fichas activas de ' + esc(etiquetaEmpresa(actual.empresa))) + '</option>' +
+        disp.map(function (f) { return '<option value="' + f.id + '">' + esc(f.nombre) + (f.registro_ica ? ' · ' + esc(f.registro_ica) : '') + '</option>'; }).join('') +
+        '</select><button class="btn-primary sm" data-act="pp-agregar"' + (disp.length ? '' : ' disabled') + '>➕ Agregar</button></span>' : '';
+    var cuerpo;
+    if (fichasError || extrasError) cuerpo = '<div class="mk-warn" style="padding:10px 18px">No se pudieron cargar los productos clave: ' + esc(fichasError || extrasError) + '</div>';
+    else if (!lista.length) {
+      cuerpo = '<div class="pr-prod-vacio">' + (ed ? 'Sin productos clave. Agrega las fichas de los productos que se trabajan este mes (si no existen, créalas en «Fichas…»): ' +
+        'quedan a mano al escribir el copy, entran al brief de las tareas y salen en el Excel y el PDF.' : 'Sin productos clave.') + '</div>';
+    } else {
+      cuerpo = '<div class="pr-prods">' + lista.map(function (x) {
+        return '<div class="pr-prod"><div class="pr-prod-h"><strong>' + esc(x.nombre) + '</strong>' + (x.registro_ica ? ' <span class="kb-chip">' + esc(x.registro_ica) + '</span>' : '') +
+          (x.activo ? '' : ' <span class="kb-chip warn">Ficha desactivada</span>') + '</div>' +
+          (x.tipo ? '<div class="pr-prod-tipo">' + esc(x.tipo) + '</div>' : '') +
+          fichaDato('Composición', x.composicion) + fichaDato('Modo de acción / beneficios', x.beneficios) + fichaDato('Dosis', x.dosis) +
+          '<div class="pr-prod-rol"><b>Rol este mes:</b> ' + (x.rol ? esc(x.rol) : '<span class="mk-sin">sin definir</span>') + '</div>' +
+          (ed ? '<div class="mk-actions pr-prod-acc"><button class="btn-secondary pr-btn" data-act="pp-rol" data-id="' + x.id + '">✏️ Rol</button>' +
+            '<button class="btn-secondary pr-btn" data-act="pp-quitar" data-id="' + x.id + '" aria-label="Quitar ' + esc(x.nombre) + '">✕ Quitar</button></div>' : '') +
+          '</div>';
+      }).join('') + '</div>';
+    }
+    $('pr-productos').innerHTML = '<div class="card-head"><h3>🧪 Productos clave del mes <span style="font-weight:400;color:#718096">(' + lista.length + ')</span></h3>' +
+      '<div class="mk-actions pr-prod-tools">' + add + '<button class="btn-secondary pr-btn" data-act="fichas-abrir" data-id="' + esc(actual.empresa) + '">🧪 Fichas de ' + esc(etiquetaEmpresa(actual.empresa)) + '…</button></div></div>' + cuerpo;
+  }
+  async function agregarProducto() {
+    var id = Number($('pp-sel').value);
+    if (!id) { showToast('Elige la ficha del producto', '#e67e22'); $('pp-sel').focus(); return; }
+    var res = await _sb.from('mercadeo_parrilla_productos').insert({ parrilla_id: actual.id, producto_id: id }).select('*').single();
+    if (res.error) { fail('agregar el producto', res.error); return; }
+    productos.push(res.data);
+    ppTodas.push({ id: res.data.id, parrilla_id: actual.id, producto_id: id });
+    renderProductos();
+    abrirRol(res.data.id);
+  }
+  function abrirRol(id) {
+    var pp = productos.filter(function (x) { return x.id === Number(id); })[0];
+    if (!pp) return;
+    rolPpId = pp.id;
+    $('rol-meta').textContent = (fichaById[pp.producto_id] || {}).nombre + ' · ' + etiquetaEmpresa(actual.empresa) + ' · ' + P.mesTxt(actual.mes);
+    $('rol-txt').value = pp.rol || '';
+    MODAL.open('rol-overlay', 'rol-txt');
+  }
+  async function guardarRol() {
+    var pp = productos.filter(function (x) { return x.id === rolPpId; })[0];
+    if (!pp) { MODAL.close('rol-overlay'); return; }
+    var t = $('rol-txt').value.trim();
+    if (t === (pp.rol || '')) { MODAL.close('rol-overlay'); return; }
+    var res = await _sb.from('mercadeo_parrilla_productos').update({ rol: t }).eq('id', pp.id).select('*').maybeSingle();
+    if (res.error) { fail('guardar el rol', res.error); return; }
+    if (!res.data) { showToast('No se guardó el rol (¿sin permiso?)', '#e74c3c'); return; }
+    pp.rol = res.data.rol;
+    MODAL.close('rol-overlay');
+    renderProductos();
+    showToast('✅ Rol del producto guardado');
+  }
+  async function quitarProducto(id) {
+    var pp = productos.filter(function (x) { return x.id === Number(id); })[0];
+    if (!pp) return;
+    if (!confirm('¿Quitar «' + ((fichaById[pp.producto_id] || {}).nombre || '') + '» de los productos clave de este mes?\n\nLa ficha sigue en el catálogo.')) return;
+    var res = await _sb.from('mercadeo_parrilla_productos').delete().eq('id', pp.id).select('id');
+    if (res.error) { fail('quitar el producto', res.error); return; }
+    if (!res.data || !res.data.length) { showToast('No se quitó el producto', '#e74c3c'); return; }
+    productos = productos.filter(function (x) { return x.id !== pp.id; });
+    ppTodas = ppTodas.filter(function (x) { return x.id !== pp.id; });
+    renderProductos();
+  }
+  // Al duplicar una parrilla (o copiar la anterior) también se copian sus productos clave con su rol, si las fichas siguen activas.
+  async function copiarProductos(deId, aParrilla) {
+    var res = await _sb.from('mercadeo_parrilla_productos').select('producto_id,rol').eq('parrilla_id', deId).order('id', { ascending: true });
+    if (res.error) { showToast('La parrilla se creó, pero no se pudieron copiar sus productos clave: ' + errMsg(res.error), '#e67e22'); return; }
+    var filas = (res.data || []).filter(function (x) { var f = fichaById[x.producto_id]; return f && f.activo && f.empresa === aParrilla.empresa; })
+      .map(function (x) { return { parrilla_id: aParrilla.id, producto_id: x.producto_id, rol: x.rol || '' }; });
+    if (!filas.length) return;
+    var ins = await _sb.from('mercadeo_parrilla_productos').insert(filas);
+    if (ins.error) showToast('La parrilla se creó, pero no se pudieron copiar sus productos clave: ' + errMsg(ins.error), '#e67e22');
+  }
+
+  // ══════════════ Catálogo de fichas ══════════════
+  function opcionesEmpresas(conTodas) {
+    return (conTodas ? '<option value="">Todas</option>' : '') + CAT.EMPRESAS.map(function (s) { return '<option value="' + s + '">' + esc(etiquetaEmpresa(s)) + '</option>'; }).join('');
+  }
+  function usoFicha(id) {
+    var vistos = {};
+    ppTodas.forEach(function (x) { if (x.producto_id === id) vistos[x.parrilla_id] = true; });
+    return Object.keys(vistos).length;
+  }
+  function abrirFichas(empresa) {
+    $('fx-empresa').innerHTML = opcionesEmpresas(true);
+    $('fx-empresa').value = empresa && CAT.EMPRESAS.indexOf(empresa) >= 0 ? empresa : '';
+    $('fx-f-empresa').innerHTML = opcionesEmpresas(false);
+    cerrarFormFicha();
+    renderFichas();
+    MODAL.open('fichas-overlay', 'fx-buscar');
+  }
+  function renderFichas() {
+    $('fx-estado').innerHTML = fichasError ? '<div class="mk-warn" style="margin-bottom:8px">No se pudieron cargar las fichas: ' + esc(fichasError) + '</div>' : '';
+    var fe = $('fx-empresa').value, fb = P.sinTildes($('fx-buscar').value.trim()), inact = $('fx-inactivas').checked;
+    var lista = fichas.filter(function (f) {
+      return (!fe || f.empresa === fe) && (inact || f.activo) &&
+        (!fb || P.sinTildes([f.nombre, f.registro_ica, f.tipo, f.composicion, f.beneficios].join(' ')).indexOf(fb) >= 0);
+    }).sort(function (a, b) { return CAT.EMPRESAS.indexOf(a.empresa) - CAT.EMPRESAS.indexOf(b.empresa) || a.nombre.localeCompare(b.nombre); });
+    $('fx-body').innerHTML = lista.length ? lista.map(function (f) {
+      var uso = usoFicha(f.id);
+      return '<tr' + (f.activo ? '' : ' class="pr-inactiva"') + '><td><strong>' + esc(f.nombre) + '</strong>' + (f.dosis ? '<div class="ef-help">Dosis: ' + esc(trunc(f.dosis, 80)) + '</div>' : '') + '</td>' +
+        '<td>' + chipEmpresa(f.empresa) + '</td>' +
+        '<td>' + esc(trunc(f.tipo, 90)) + (f.registro_ica ? '<div class="ef-help">' + esc(f.registro_ica) + '</div>' : '') + '</td>' +
+        '<td><div class="pr-clamp" title="' + esc(f.composicion) + '">' + esc(f.composicion) + '</div></td>' +
+        '<td>' + (uso ? uso + (uso === 1 ? ' parrilla' : ' parrillas') : '<span class="mk-sin">sin usar</span>') + '</td>' +
+        '<td>' + (f.activo ? badge('Activa', '#27ae60') : badge('Desactivada', '#a0aec0')) + '</td>' +
+        '<td><div class="mk-actions">' + (puede
+          ? '<button class="btn-ver" data-act="ficha-editar" data-id="' + f.id + '">Editar</button>' +
+            '<button class="btn-secondary pr-btn" data-act="ficha-activar" data-id="' + f.id + '">' + (f.activo ? 'Desactivar' : 'Activar') + '</button>' +
+            (uso ? '' : '<button class="btn-danger" data-act="ficha-eliminar" data-id="' + f.id + '" aria-label="Eliminar la ficha ' + esc(f.nombre) + '">🗑</button>')
+          : '<button class="btn-ver" data-act="ficha-ver" data-id="' + f.id + '">Ver</button>') + '</div></td></tr>';
+    }).join('') : '<tr><td colspan="7" class="mk-sin">' + (fichas.length ? 'Ninguna ficha coincide.' :
+      'Aún no hay fichas. Crea la primera con «➕ Nueva ficha» o impórtalas con la hoja de productos del Excel de la parrilla.') + '</td></tr>';
+  }
+  function abrirFormFicha(id) {
+    var f = id ? fichaById[Number(id)] : null;
+    fichaEditId = f ? f.id : null;
+    $('fx-form-titulo').textContent = f ? (puede ? 'Editar ficha: ' : 'Ficha: ') + f.nombre : 'Nueva ficha';
+    $('fx-f-empresa').value = f ? f.empresa : ($('fx-empresa').value || (actual && actual.empresa && CAT.EMPRESAS.indexOf(actual.empresa) >= 0 ? actual.empresa : CAT.EMPRESAS[0]));
+    $('fx-f-empresa').disabled = !puede || !!(f && usoFicha(f.id));
+    $('fx-f-nombre').value = f ? f.nombre : '';
+    $('fx-f-tipo').value = f ? f.tipo : '';
+    $('fx-f-ica').value = f ? f.registro_ica : '';
+    $('fx-f-comp').value = f ? f.composicion : '';
+    $('fx-f-benef').value = f ? f.beneficios : '';
+    $('fx-f-dosis').value = f ? f.dosis : '';
+    $('fx-f-activo').checked = f ? !!f.activo : true;
+    $('fx-guardar').style.display = puede ? '' : 'none';
+    $('fx-form').style.display = '';
+    if (puede) $('fx-f-nombre').focus();
+    $('fx-form').scrollIntoView({ block: 'nearest' });
+  }
+  function cerrarFormFicha() { fichaEditId = null; $('fx-form').style.display = 'none'; }
+  function fichaRepetida(empresa, nombre, salvoId) {
+    return fichas.filter(function (f) { return f.empresa === empresa && P.sinTildes(f.nombre) === P.sinTildes(nombre) && f.id !== salvoId; })[0] || null;
+  }
+  async function guardarFicha() {
+    if (guardando || !puede) return;
+    var d = {
+      empresa: $('fx-f-empresa').value, nombre: $('fx-f-nombre').value.replace(/\s+/g, ' ').trim(), tipo: $('fx-f-tipo').value.trim(),
+      registro_ica: $('fx-f-ica').value.trim(), composicion: $('fx-f-comp').value.trim(), beneficios: $('fx-f-benef').value.trim(),
+      dosis: $('fx-f-dosis').value.trim(), activo: $('fx-f-activo').checked,
+    };
+    if (d.nombre.length < 2) { showToast('Escribe el nombre del producto (al menos 2 caracteres)', '#e74c3c'); $('fx-f-nombre').focus(); return; }
+    var dup = fichaRepetida(d.empresa, d.nombre, fichaEditId);
+    if (dup) { showToast('Ya existe la ficha «' + dup.nombre + '» de ' + etiquetaEmpresa(d.empresa), '#e74c3c'); return; }
+    guardando = true;
+    $('fx-guardar').disabled = true;
+    try {
+      var res = fichaEditId
+        ? await _sb.from('mercadeo_productos_ficha').update(d).eq('id', fichaEditId).select('*').maybeSingle()
+        : await _sb.from('mercadeo_productos_ficha').insert(d).select('*').single();
+      if (res.error) { fail('guardar la ficha', res.error); return; }
+      if (!res.data) { showToast('No se guardó la ficha (¿sin permiso?)', '#e74c3c'); return; }
+      if (fichaEditId) fichas = fichas.map(function (f) { return f.id === res.data.id ? res.data : f; });
+      else fichas.push(res.data);
+      fichaById[res.data.id] = res.data;
+      cerrarFormFicha();
+      renderFichas();
+      if (actual && actual.id && actual.estado !== 'cargando') renderProductos();
+      showToast('✅ Ficha guardada');
+    } finally {
+      guardando = false;
+      $('fx-guardar').disabled = false;
+    }
+  }
+  async function activarFicha(id) {
+    var f = fichaById[Number(id)];
+    if (!f) return;
+    var res = await _sb.from('mercadeo_productos_ficha').update({ activo: !f.activo }).eq('id', f.id).select('*').maybeSingle();
+    if (res.error) { fail('cambiar la ficha', res.error); return; }
+    if (!res.data) { showToast('No se cambió la ficha (¿sin permiso?)', '#e74c3c'); return; }
+    fichas = fichas.map(function (x) { return x.id === f.id ? res.data : x; });
+    fichaById[f.id] = res.data;
+    renderFichas();
+    if (actual && actual.id && actual.estado !== 'cargando') renderProductos();
+  }
+  async function eliminarFicha(id) {
+    var f = fichaById[Number(id)];
+    if (!f || !confirm('¿Eliminar la ficha «' + f.nombre + '» de ' + etiquetaEmpresa(f.empresa) + '? No se puede deshacer.')) return;
+    var res = await _sb.from('mercadeo_productos_ficha').delete().eq('id', f.id).select('id');
+    if (res.error) { fail('eliminar la ficha', res.error.code === '23503' ? { message: 'La usa alguna parrilla: desactívala en vez de eliminarla.' } : res.error); return; }
+    if (!res.data || !res.data.length) { showToast('No se eliminó la ficha', '#e74c3c'); return; }
+    fichas = fichas.filter(function (x) { return x.id !== f.id; });
+    delete fichaById[f.id];
+    renderFichas();
+  }
+
+  // ══════════════ Tarea de diseño en el Tablero (migración 0053) ══════════════
+  function tareaAbierta(t) { return !!t && t.estado !== 'cancelada' && t.estado !== 'rechazada'; }
+  function pintarTarea(z) {
+    var t = tareasPorPieza[z.id], ed = editable(), html;
+    if (tareaAbierta(t)) {
+      var resp = (t.responsables || []).map(nombreDe).join(', ');
+      html = '<div class="pr-tarea"><a class="pr-tarea-n" href="mercadeo.html?tarea=' + t.id + '">Tarea #' + t.id + '</a> ' +
+        badge(CAT.TAREA_T[t.estado] || t.estado, CAT.TAREA_COLOR[t.estado] || '#718096') +
+        '<div class="ef-help">' + (resp ? 'Responsable: ' + esc(resp) : 'Sin responsable todavía (la asigna Laura en el Tablero)') +
+        (t.fecha_limite ? ' · Fecha límite: ' + esc(fmtDateOnly(t.fecha_limite)) : '') + '</div>' +
+        '<div class="ef-help">Al publicar la pieza, la tarea pasa sola a «Entregada / Publicada»; si la descartas o la eliminas, se cancela.</div>' +
+        '<a class="btn-ver" href="mercadeo.html?tarea=' + t.id + '" style="margin-top:6px">Abrir en el Tablero</a></div>';
+    } else {
+      var previa = t ? '<div class="ef-help" style="margin-bottom:6px">La tarea #' + t.id + ' de esta pieza quedó «' + esc(CAT.TAREA_T[t.estado] || t.estado) + '».</div>' : '';
+      if (ed && CAT.CERRADAS.indexOf(z.estado) < 0) {
+        html = previa + '<button class="btn-primary sm" data-act="tarea-crear" id="z-tarea-crear">🗂️ Crear tarea de diseño en el Tablero</button>' +
+          '<div class="ef-help">Nace en «Recibido» con un brief armado con lo guardado de la pieza (tema, formato, público, objetivo, copy, productos clave…); ' +
+          'fecha límite: el día antes de publicar' + (actividad && actividad.en_calendario ? '; clase «Calendario aprobado» porque la parrilla está en el calendario maestro' : '') +
+          '. El responsable lo asigna Laura.</div>';
+      } else html = previa + '<div class="mk-sin">Sin tarea en el Tablero.</div>';
+    }
+    $('z-tarea').innerHTML = html;
+  }
+  function hayCambiosPieza() {
+    if (!piezaOrig) return false;
+    var d = leerPieza();
+    return Object.keys(d).some(function (k) { return !(k === 'publicada_fecha' && d.estado !== 'publicada') && !igual(k, d[k], piezaOrig[k]); });
+  }
+  async function crearTarea() {
+    if (!piezaId || guardando) return;
+    if (hayCambiosPieza() && !confirm('La pieza tiene cambios sin guardar. La tarea se crea con lo que ya está guardado.\n\n¿Crearla así?')) return;
+    var id = piezaId;
+    guardando = true;
+    if ($('z-tarea-crear')) $('z-tarea-crear').disabled = true;
+    try {
+      var res = await _sb.rpc('mercadeo_parrilla_crear_tarea', { p_pieza: id });
+      if (res.error) { fail('crear la tarea', res.error); if ($('z-tarea-crear')) $('z-tarea-crear').disabled = false; return; }
+      showToast('🗂️ Tarea #' + res.data + ' creada en el Tablero');
+      await cargarExtras(actual.id);
+      renderVista();
+      if (piezaId === id && piezaOrig) { pintarTarea(piezaOrig); cargarBitacoraPieza(id); }
+    } finally { guardando = false; }
+  }
+  function pintarFichasRef() {
+    var lista = productosConFicha();
+    $('z-fichas-ct').textContent = '(' + lista.length + ')';
+    $('z-fichas-box').style.display = lista.length ? '' : 'none';
+    function dato(l, v) { return v ? '<div><b>' + esc(l) + ':</b> ' + esc(v) + '</div>' : ''; }
+    $('z-fichas').innerHTML = lista.map(function (x) {
+      return '<div class="pr-ficha-ref"><strong>' + esc(x.nombre) + '</strong>' + (x.registro_ica ? ' · ' + esc(x.registro_ica) : '') +
+        (x.tipo ? '<div class="ef-help">' + esc(x.tipo) + '</div>' : '') + dato('Composición', x.composicion) + dato('Modo de acción / beneficios', x.beneficios) +
+        dato('Dosis', x.dosis) + dato('Rol este mes', x.rol) + '</div>';
+    }).join('');
+  }
+
+  // ══════════════ Indicadores de cumplimiento ══════════════
+  function mostrarListaVista(v) {
+    listaVista = v;
+    $('pl-parrillas').style.display = v === 'parrillas' ? '' : 'none';
+    $('pl-indicadores').style.display = v === 'indicadores' ? '' : 'none';
+    [].forEach.call(document.querySelectorAll('[data-act="lista-vista"]'), function (b) {
+      var on = b.getAttribute('data-id') === v;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (v === 'indicadores') renderIndicadores();
+  }
+  function initIndicadores() {
+    $('ki-empresa').innerHTML = opcionesEmpresas(true);
+    var d = P.fecha(hoy.slice(0, 7) + '-01');
+    $('ki-desde').value = P.iso(new Date(d.getFullYear(), d.getMonth() - 5, 1)).slice(0, 7);
+    $('ki-hasta').value = hoy.slice(0, 7);
+  }
+  function fechaLocal(ts) { var d = new Date(ts); return isNaN(d) ? '' : P.iso(d); }
+  function pctDe(a, b) { return b ? Math.round(a * 100 / b) : null; }
+  function colorPct(p) { return p === null ? '#a0aec0' : p >= 90 ? '#27ae60' : p >= 70 ? '#d97706' : '#c0392b'; }
+  function barras(items, vacio) {
+    var max = items.reduce(function (m, i) { return Math.max(m, i.v); }, 0);
+    if (!max) return '<div class="mk-sin">' + (vacio || 'Sin datos en el periodo.') + '</div>';
+    return '<div class="ind-bars">' + items.map(function (i) {
+      return '<div class="ind-bar-row"><span class="ind-bar-l" title="' + esc(i.label) + '">' + esc(i.label) + '</span>' +
+        '<span class="ind-bar-t"><i style="width:' + (i.v / max * 100).toFixed(1) + '%;' + (i.color ? 'background:' + i.color : '') + '"></i></span>' +
+        '<span class="ind-bar-v">' + i.txt + '</span></div>';
+    }).join('') + '</div>';
+  }
+  function tarjeta(titulo, sub, html, full) {
+    return '<div class="card' + (full ? ' full' : '') + '"><div class="card-head"><h3>' + esc(titulo) + '</h3>' + (sub ? '<span class="mk-sub">' + esc(sub) + '</span>' : '') +
+      '</div><div class="mbody">' + html + '</div></div>';
+  }
+  function renderIndicadores() {
+    var fe = $('ki-empresa').value, d = ($('ki-desde').value || '0000-01') + '-01', h = ($('ki-hasta').value || '9999-12') + '-01';
+    if (d > h) { $('ki-cuerpo').innerHTML = '<div class="mk-flag">«Desde» es posterior a «Hasta».</div>'; return; }
+    var pars = parrillas.filter(function (p) { return (!fe || p.empresa === fe) && p.mes >= d && p.mes <= h; });
+    var parById = {};
+    pars.forEach(function (p) { parById[p.id] = p; });
+    var todas = piezasTodas.filter(function (z) { return parById[z.parrilla_id]; });
+    var act = todas.filter(function (z) { return z.estado !== 'descartada'; });
+    var exig = act.filter(function (z) { return z.fecha < hoy || z.estado === 'publicada'; });
+    var pub = act.filter(function (z) { return z.estado === 'publicada'; });
+    var aTiempo = pub.filter(function (z) { return z.publicada_fecha && z.publicada_fecha <= z.fecha; });
+    var tarde = pub.filter(function (z) { return z.publicada_fecha && z.publicada_fecha > z.fecha; });
+    var atraso = tarde.length ? tarde.reduce(function (s, z) { return s + diasEntre(z.fecha, z.publicada_fecha); }, 0) / tarde.length : null;
+    var atr = act.filter(atrasada);
+    var cumpl = pctDe(pub.length, exig.length), aT = pctDe(aTiempo.length, pub.length);
+    function sc(cls, num, lbl, sub) { return '<div class="sc ' + cls + '"><div class="num">' + num + '</div><div class="lbl">' + esc(lbl) + '</div><div class="mk-sub">' + esc(sub || '') + '</div></div>'; }
+    var html = '<div class="stats">' +
+      sc('total', act.length, 'Piezas planeadas', pars.length + (pars.length === 1 ? ' parrilla' : ' parrillas')) +
+      sc(cumpl === null ? 'info' : cumpl >= 90 ? 'entregado' : cumpl >= 70 ? 'pend' : 'alerta', cumpl === null ? '—' : cumpl + ' %', 'Cumplimiento', pub.length + ' publicadas de ' + exig.length + ' exigibles') +
+      sc('parcial', aT === null ? '—' : aT + ' %', 'Publicadas a tiempo', aTiempo.length + ' de ' + pub.length) +
+      sc('info', atraso === null ? '—' : (Math.round(atraso * 10) / 10).toLocaleString('es-CO') + ' d', 'Atraso promedio', tarde.length + ' publicadas tarde') +
+      sc('alerta', atr.length, 'Atrasadas ahora', 'fecha pasada sin publicar') +
+      sc('evpend', todas.length - act.length, 'Descartadas', todas.length ? pctDe(todas.length - act.length, todas.length) + ' % de lo planeado' : '') +
+      '</div>';
+    if (!todas.length) { $('ki-cuerpo').innerHTML = html + '<div class="card"><div class="empty">No hay piezas en las parrillas de ese periodo.</div></div>'; return; }
+
+    function agrupar(clave, etiquetaDe) {
+      var g = {};
+      act.forEach(function (z) {
+        var ks = clave(z);
+        (Array.isArray(ks) ? ks : [ks]).forEach(function (k) {
+          var r = g[k] = g[k] || { k: k, label: etiquetaDe(k), n: 0, exig: 0, pub: 0, atr: 0 };
+          r.n++;
+          if (z.fecha < hoy || z.estado === 'publicada') r.exig++;
+          if (z.estado === 'publicada') r.pub++;
+          if (atrasada(z)) r.atr++;
+        });
+      });
+      return Object.keys(g).map(function (k) { return g[k]; });
+    }
+    function itemsCumpl(grupos) {
+      return grupos.map(function (r) {
+        var p = pctDe(r.pub, r.exig);
+        return { label: r.label, v: p === null ? 0 : Math.max(p, 1), color: colorPct(p), txt: (p === null ? '—' : p + ' %') + ' <small>(' + r.pub + '/' + r.exig + ')</small>' };
+      });
+    }
+    function itemsConteo(grupos) {
+      return grupos.sort(function (a, b) { return b.n - a.n; }).map(function (r) {
+        return { label: r.label, v: r.n, txt: r.n + ' <small>(' + r.pub + ' publ.' + (r.atr ? ', ' + r.atr + ' atras.' : '') + ')</small>' };
+      });
+    }
+    var porEmpresa = agrupar(function (z) { return parById[z.parrilla_id].empresa; }, etiquetaEmpresa)
+      .sort(function (a, b) { return CAT.EMPRESAS.indexOf(a.k) - CAT.EMPRESAS.indexOf(b.k); });
+    var porMes = agrupar(function (z) { return parById[z.parrilla_id].mes; }, P.mesTxt).sort(function (a, b) { return a.k < b.k ? -1 : 1; });
+    var porCanal = agrupar(function (z) { return z.canal; }, function (k) { return P.etiqueta(CAT.CANALES, k); });
+    var porPilar = agrupar(function (z) { return z.pilar || '(sin pilar)'; }, function (k) { return k; });
+    var porRed = agrupar(function (z) { return z.redes || []; }, function (k) { return P.etiqueta(CAT.REDES, k); });
+    var porResp = agrupar(function (z) { return z.responsable || '__sin'; }, function (k) { return k === '__sin' ? 'Sin responsable' : nombreDe(k); });
+
+    var aprob = pars.filter(function (p) { return p.aprobada_en; });
+    var aTiempoPar = aprob.filter(function (p) { return fechaLocal(p.aprobada_en) < p.mes; });
+    var sinAprobar = pars.filter(function (p) { return (p.estado === 'borrador' || p.estado === 'en_revision') && p.mes <= hoy; });
+    var pAp = pctDe(aTiempoPar.length, aprob.length);
+    var parHtml = '<div class="ind-mini"><div><b>' + pars.length + '</b><span>Parrillas</span></div>' +
+      '<div><b>' + (pAp === null ? '—' : pAp + ' %') + '</b><span>Aprobadas antes del mes (' + aTiempoPar.length + '/' + aprob.length + ')</span></div>' +
+      '<div><b>' + sinAprobar.length + '</b><span>Sin aprobar con el mes ya empezado</span></div></div>' +
+      (sinAprobar.length ? '<div class="ind-note">Sin aprobar: ' + sinAprobar.map(function (p) { return esc(etiquetaEmpresa(p.empresa) + ' · ' + P.mesTxt(p.mes) + ' (' + CAT.ESTADO_P[p.estado] + ')'); }).join(', ') + '</div>' : '');
+
+    html += '<div class="ind-grid">' +
+      tarjeta('Cumplimiento por empresa', 'publicadas ÷ exigibles', barras(itemsCumpl(porEmpresa))) +
+      tarjeta('Por mes', 'cumplimiento de cada mes', barras(itemsCumpl(porMes))) +
+      tarjeta('Parrillas', 'aprobación', parHtml) +
+      tarjeta('Por canal', 'piezas planeadas', barras(itemsConteo(porCanal))) +
+      tarjeta('Por pilar de contenido', 'piezas planeadas', barras(itemsConteo(porPilar).slice(0, 15))) +
+      tarjeta('Por red social', 'una pieza cuenta en cada red', barras(itemsConteo(porRed))) +
+      tarjeta('Por responsable', 'piezas planeadas', barras(itemsConteo(porResp)), true) +
+      '</div>';
+    $('ki-cuerpo').innerHTML = html;
+  }
+
   // ══════════════ Exportar ══════════════
   async function exportarExcel(btn) {
     btn.disabled = true;
     var txt = btn.textContent;
     btn.textContent = '⏳ Preparando…';
     try {
-      await P.exportarExcel(actual, piezas.slice().sort(ordenPiezas), semanas, nombres);
+      await P.exportarExcel(actual, piezas.slice().sort(ordenPiezas), semanas, nombres, productosConFicha());
       showToast('⬇ Parrilla descargada en Excel');
     } catch (err) {
       fail('exportar a Excel', err);
@@ -1045,7 +1489,7 @@
     }
   }
   function exportarPdf() {
-    try { P.verPdf(actual, piezas.slice().sort(ordenPiezas), semanas, nombres, perfil.nombre || perfil.email); }
+    try { P.verPdf(actual, piezas.slice().sort(ordenPiezas), semanas, nombres, perfil.nombre || perfil.email, productosConFicha()); }
     catch (err) { fail('generar el PDF', err); }
   }
 
@@ -1106,7 +1550,7 @@
       linea('Sección permanente', importado.seccion) + linea('Audiencia', importado.audiencia) + linea('Productos clave', importado.productos) +
       '<div class="mk-kv"><span>Piezas que se importan</span><span>' + arm.piezas.length + '</span></div>' +
       '<div class="mk-kv"><span>Semanas con tema</span><span>' + arm.semanas.length + '</span></div>' +
-      '<div class="mk-kv"><span>Pilares</span><span>' + esc(arm.pilares.join(', ') || '—') + '</span></div>';
+      '<div class="mk-kv"><span>Pilares</span><span>' + esc(arm.pilares.join(', ') || '—') + '</span></div>' + fichasImportHtml(empresa);
     var avisos = importado.avisos.concat(arm.avisos);
     if (existe) avisos.unshift('Ya existe la parrilla de ' + etiquetaEmpresa(empresa) + ' de ' + P.mesTxt(mes) + ': elige otro mes o elimina esa parrilla primero.');
     if (!empresa) avisos.unshift('Elige la empresa (no se pudo deducir del archivo).');
@@ -1149,8 +1593,10 @@
       });
       var rp = await _sb.from('mercadeo_parrilla_piezas').insert(filas);
       if (rp.error) throw rp.error;
+      var nFichas = await importarFichas(empresa, idNueva);
       await _sb.from('mercadeo_parrilla_bitacora').insert({ parrilla_id: idNueva, tipo: 'comentario',
-        detalle: { texto: '📥 Importada desde el archivo «' + importArchivo + '» (' + filas.length + ' piezas, ' + arm.semanas.length + ' temas de semana).' } });
+        detalle: { texto: '📥 Importada desde el archivo «' + importArchivo + '» (' + filas.length + ' piezas, ' + arm.semanas.length + ' temas de semana' +
+          (nFichas ? ', ' + nFichas + ' productos clave' : '') + ').' } });
       MODAL.close('importar-overlay');
       showToast('✅ Parrilla importada: ' + filas.length + ' piezas');
       await cargarLista(false);
@@ -1165,6 +1611,39 @@
       guardando = false;
       $('i-importar').textContent = 'Importar';
     }
+  }
+
+  // ── Fichas de la hoja «RESUMEN TÉCNICO DE PRODUCTOS» del Excel (migración 0053) ──
+  // Una ficha que ya existe para la empresa (mismo nombre, sin distinguir mayúsculas ni tildes) se usa tal cual; si no existe, se crea.
+  function fichasImportHtml(empresa) {
+    var lista = importado.fichas || [];
+    if (!lista.length) return '';
+    return '<div class="mk-kv"><span>Fichas de productos</span><span>' + lista.map(function (f) {
+      var ya = empresa ? fichaRepetida(empresa, f.nombre, null) : null;
+      return esc(f.nombre) + ' <small>(' + (!empresa ? '—' : ya ? (ya.activo ? 'ya existe: se usa la guardada' : 'existe desactivada: no se agrega') : 'nueva') + ')</small>';
+    }).join(', ') + '</span></div>';
+  }
+  async function importarFichas(empresa, parrillaId) {
+    var lista = importado.fichas || [], filas = [], errores = [];
+    for (var i = 0; i < lista.length; i++) {
+      var f = lista[i], ya = fichaRepetida(empresa, f.nombre, null);
+      if (ya && !ya.activo) { errores.push(f.nombre + ' (ficha desactivada)'); continue; }
+      if (!ya) {
+        var ins = await _sb.from('mercadeo_productos_ficha').insert({ empresa: empresa, nombre: f.nombre, tipo: f.tipo || '', registro_ica: f.registro_ica || '',
+          composicion: f.composicion || '', beneficios: f.beneficios || '', dosis: f.dosis || '' }).select('*').single();
+        if (ins.error) { errores.push(f.nombre + ' (' + errMsg(ins.error) + ')'); continue; }
+        ya = ins.data;
+        fichas.push(ya);
+        fichaById[ya.id] = ya;
+      }
+      filas.push({ parrilla_id: parrillaId, producto_id: ya.id, rol: f.rol || '' });
+    }
+    if (filas.length) {
+      var rp = await _sb.from('mercadeo_parrilla_productos').insert(filas);
+      if (rp.error) { errores.push('productos clave (' + errMsg(rp.error) + ')'); filas = []; }
+    }
+    if (errores.length) showToast('La parrilla se importó, pero no se agregaron estos productos: ' + errores.join(', '), '#e67e22');
+    return filas.length;
   }
 
   // ══════════════ Eventos de la página ══════════════
@@ -1190,7 +1669,7 @@
     'encabezado-editar': function () { abrirEncabezado('editar'); },
     'copiar-anterior': function (id) {
       var p = parrillas.filter(function (x) { return x.id === Number(id); })[0];
-      if (p) { llenarEncabezado(p); showToast('Encabezado de ' + P.mesTxt(p.mes) + ' copiado: ajústalo y guarda'); }
+      if (p) { llenarEncabezado(p); encCopiarDe = p.id; showToast('Encabezado de ' + P.mesTxt(p.mes) + ' copiado (también sus productos clave): ajústalo y guarda'); }
     },
     'pilar-agregar': agregarPilar,
     'pilar-quitar': function (i) { encPilares.splice(Number(i), 1); pintarPilares(); },
@@ -1215,6 +1694,20 @@
     'importar': abrirImportar,
     'importar-confirmar': importarConfirmar,
     'cerrar-modal': function (id) { MODAL.close(id || MODAL.top()); },
+    'lista-vista': function (v) { mostrarListaVista(v); },
+    'fichas-abrir': function (id) { abrirFichas(id); },
+    'ficha-nueva': function () { abrirFormFicha(null); },
+    'ficha-editar': function (id) { abrirFormFicha(id); },
+    'ficha-ver': function (id) { abrirFormFicha(id); },
+    'ficha-guardar': guardarFicha,
+    'ficha-cancelar': cerrarFormFicha,
+    'ficha-activar': function (id) { activarFicha(id); },
+    'ficha-eliminar': function (id) { eliminarFicha(id); },
+    'pp-agregar': agregarProducto,
+    'pp-rol': function (id) { abrirRol(id); },
+    'pp-rol-guardar': guardarRol,
+    'pp-quitar': function (id) { quitarProducto(id); },
+    'tarea-crear': crearTarea,
   };
 
   document.addEventListener('click', function (e) {
@@ -1244,7 +1737,11 @@
   $('i-file').addEventListener('change', function () { leerArchivoImport(this.files[0]); });
   ['i-empresa', 'i-mes', 'i-pasadas'].forEach(function (id) { $(id).addEventListener('change', previsualizarImport); });
   $('i-redes').addEventListener('change', previsualizarImport);
+  ['fx-empresa', 'fx-inactivas'].forEach(function (id) { $(id).addEventListener('change', renderFichas); });
+  $('fx-buscar').addEventListener('input', renderFichas);
+  ['ki-empresa', 'ki-desde', 'ki-hasta'].forEach(function (id) { $(id).addEventListener('change', renderIndicadores); });
   MODAL.onClose = function (id) {
+    if (id === 'fichas-overlay') cerrarFormFicha();
     if (id === 'pieza-overlay') { piezaId = null; piezaOrig = null; previa(false); }
     if (id === 'importar-overlay') importado = null;
   };
@@ -1279,7 +1776,24 @@
 
   // Enlace directo ?parrilla=<id>: no se muestra la lista mientras carga.
   var param = Number(new URLSearchParams(location.search).get('parrilla'));
-  if (param) actual = { id: param, estado: 'cargando' };
+  var paramPieza = Number(new URLSearchParams(location.search).get('pieza'));
+  if (param || paramPieza) actual = { id: param || -1, estado: 'cargando' };
   var ok = await cargarLista(true);
-  if (ok && param) abrirParrilla(param, false);
+  // Enlace directo a una pieza (?pieza=<id>, desde la tarjeta del Tablero): abre su parrilla y la pieza.
+  if (ok && paramPieza && !param) {
+    var zp = piezasTodas.filter(function (z) { return z.id === paramPieza; })[0];
+    if (zp) {
+      param = zp.parrilla_id;
+      history.replaceState({ parrilla: param }, '', location.pathname + '?parrilla=' + param);
+    } else {
+      actual = null;
+      $('vista-lista').style.display = '';
+      renderLista();
+      showToast('La pieza ya no existe o no tienes acceso a ella', '#e74c3c');
+    }
+  }
+  if (ok && param) {
+    await abrirParrilla(param, false);
+    if (paramPieza && piezaPorId(paramPieza)) abrirPieza(paramPieza);
+  }
 })();

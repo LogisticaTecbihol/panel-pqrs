@@ -796,3 +796,36 @@ a.pr-mini:hover { text-decoration: underline; }
 }
 .pr-i-pasadas { display: flex; gap: 8px; align-items: flex-start; background: #ebf5fb; border: 1px solid #aed6f1; color: #1a5276; border-radius: 8px; padding: 8px 12px; font-size: 0.8rem; margin-bottom: 12px; cursor: pointer; }
 .pr-i-pasadas input { margin-top: 2px; }
+/* Parrillas · Fase 2 (migración 0053): productos clave con su ficha, fichas en el modal de la pieza, tarea del Tablero, calendario maestro */
+.pr-prod-card { margin-bottom: 16px; }
+.pr-prod-tools { align-items: center; }
+.pr-prod-add { display: inline-flex; gap: 6px; align-items: center; }
+.pr-prod-add .ef { width: auto; min-width: 220px; max-width: 320px; }
+.pr-prods { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; padding: 14px 18px; }
+.pr-prod { border: 1px solid #e2e8f0; border-left: 4px solid #6b21a8; border-radius: 8px; padding: 10px 12px; background: #fff; font-size: 0.82rem; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.pr-prod-h { font-size: 0.92rem; color: #1a202c; }
+.pr-prod-tipo { color: #4a5568; font-size: 0.78rem; }
+.pr-prod-dato > span { display: block; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.3px; color: #718096; font-weight: 700; }
+.pr-prod-dato .pr-clamp { color: #2d3748; }
+.pr-prod-rol { background: #f3e8ff; color: #4c1d95; border-radius: 6px; padding: 6px 8px; font-size: 0.8rem; overflow-wrap: anywhere; }
+.pr-prod-acc { margin-top: auto; }
+.pr-prod-vacio { padding: 12px 18px; color: #718096; font-size: 0.82rem; }
+.pr-cal-info { margin-top: 4px; color: #4a5568; }
+.pr-cal-info.ok { color: #166534; }
+.pr-cal-info a { color: inherit; font-weight: 700; }
+.pr-fichas-ref summary { cursor: pointer; font-size: 0.8rem; font-weight: 700; color: #6b21a8; }
+.pr-fichas-ref[open] summary { margin-bottom: 8px; }
+#z-fichas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 8px; }
+.pr-ficha-ref { background: #faf5ff; border-radius: 6px; padding: 8px 10px; font-size: 0.78rem; line-height: 1.4; overflow-wrap: anywhere; }
+.pr-tarea { font-size: 0.84rem; }
+.pr-tarea-n { font-weight: 700; color: #1a5276; margin-right: 4px; }
+.pr-fichas-tabla td { vertical-align: top; }
+.pr-fichas-tabla .pr-clamp { max-width: 320px; }
+tr.pr-inactiva td { opacity: 0.6; }
+#fichas-overlay .filters { box-shadow: none; padding: 0 0 12px; margin-bottom: 8px; }
+.kb-chip.kb-chip-par { background: #6b21a8; }
+.kb-chip.kb-chip-par:hover { background: #581c87; }
+@media (max-width: 700px) {
+  .pr-prod-add { flex-wrap: wrap; width: 100%; }
+  .pr-prod-add .ef { min-width: 0; width: 100%; max-width: none; }
+}

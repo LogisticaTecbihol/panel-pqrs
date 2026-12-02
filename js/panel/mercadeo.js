@@ -334,10 +334,13 @@
     var prueba = t.excluir_indicadores ? '<span class="kb-chip" title="Marcada como prueba: no cuenta en los indicadores">🧪 Prueba</span>' : '';
     var evento = t.evento_id ? '<span class="kb-chip" title="Tarea creada al aprobar el evento EV-' + esc(t.evento_id) + '">🎪 EV-' + esc(t.evento_id) + '</span>' +
       '<span class="kb-chip kb-chip-btn" role="button" data-act="evento-pdf" data-id="' + esc(t.evento_id) + '" title="Ver todas las especificaciones del evento EV-' + esc(t.evento_id) + ' en PDF">📄 PDF</span>' : '';
+    // Tarea creada desde una pieza de la parrilla de contenido (migración 0053): el chip abre la pieza en Parrillas.
+    var parrilla = t.parrilla_pieza_id ? '<span class="kb-chip kb-chip-btn kb-chip-par" role="button" data-act="parrilla-pieza" data-id="' + esc(t.parrilla_pieza_id) +
+      '" title="Tarea creada desde una pieza de la parrilla de contenido: abrir la pieza">🗓️ Parrilla</span>' : '';
     var quien = esPed ? '<div class="kb-act">👤 ' + esc(t.a_nombre_de_nombre || t.solicitante_nombre || '—') +
       (t.fecha_tentativa ? ' · lo necesita para ' + esc(fmtDateOnly(t.fecha_tentativa)) : '') + '</div>' : '';
     return '<div class="kb-card p-' + esc(t.prioridad) + (t.urgente ? ' urg' : '') + uClase + '"' + uEstilo + ' draggable="true" tabindex="0" role="button" data-act="tarea-abrir" data-id="' + esc(t.id) + '" aria-label="Abrir tarea: ' + esc(t.titulo) + '">' + franja +
-      '<div class="kb-card-top">' + urg + ped + evento + prueba + '<span class="kb-chip">' + esc(TIPOS[t.tipo] || t.tipo) + '</span><span class="kb-chip" title="Clase de prioridad">' + esc(CLASE_CORTA[t.prioridad] || t.prioridad) + '</span>' + edad + '</div>' +
+      '<div class="kb-card-top">' + urg + ped + evento + parrilla + prueba + '<span class="kb-chip">' + esc(TIPOS[t.tipo] || t.tipo) + '</span><span class="kb-chip" title="Clase de prioridad">' + esc(CLASE_CORTA[t.prioridad] || t.prioridad) + '</span>' + edad + '</div>' +
       '<div class="kb-title" title="' + esc(t.titulo) + '">' + esc(t.titulo) + '</div>' +
       '<div class="kb-emp">' + empresaChips(t.empresas) + '</div>' + act + quien +
       '<div class="kb-meta">' + (fechaHtml || '<span></span>') + '<span class="kb-avatars">' + avatars + '</span></div>' +
@@ -647,7 +650,11 @@
     $('t-guardar').disabled = false; $('t-guardar').textContent = 'Guardar';
     $('t-flags').innerHTML = t && t.evento_id
       ? '<div class="mk-flag" style="background:#ebf5fb;color:#1a5276">🎪 Tarea creada al aprobar el evento <a href="eventos.html?evento=' + encodeURIComponent(t.evento_id) + '" style="font-weight:700">EV-' + esc(t.evento_id) + '</a>. Si el evento se cancela, esta tarea se cancela sola; cuando se marca como Realizado, pasa sola a Entregada. ' +
-        '<button type="button" class="btn-secondary btn-pdf" data-act="evento-pdf" data-id="' + esc(t.evento_id) + '" style="margin-left:6px" title="Todas las especificaciones de la solicitud del evento, su estado y el checklist">📄 Ver PDF del evento</button></div>' : '';
+        '<button type="button" class="btn-secondary btn-pdf" data-act="evento-pdf" data-id="' + esc(t.evento_id) + '" style="margin-left:6px" title="Todas las especificaciones de la solicitud del evento, su estado y el checklist">📄 Ver PDF del evento</button></div>'
+      : t && t.parrilla_pieza_id
+        ? '<div class="mk-flag" style="background:#f3e8ff;color:#6b21a8">🗓️ Tarea creada desde una <a href="parrillas.html?pieza=' + encodeURIComponent(t.parrilla_pieza_id) + '" style="font-weight:700">pieza de la parrilla de contenido</a>. ' +
+          'Cuando la pieza se marca como Publicada, esta tarea pasa sola a Entregada; si la pieza se descarta o se elimina, se cancela.</div>'
+        : '';
     var esPed = !!(t && t.origen === 'panel_pedidos');
     $('t-solicitud').style.display = esPed ? '' : 'none';
     $('t-solicitud').innerHTML = esPed ? solicitudHtml(t) : '';
@@ -887,6 +894,7 @@
       el.setAttribute('aria-expanded', String(abrir));
     },
     'tarea-abrir': function (id) { abrirTarea(Number(id)); },
+    'parrilla-pieza': function (id) { location.href = 'parrillas.html?pieza=' + encodeURIComponent(id); },
     // PDF con todas las especificaciones de la solicitud del evento (el mismo del módulo Eventos; js/panel/eventos-pdf.js).
     'evento-pdf': function (id) {
       EVENTO_PDF.ver({ sb: _sb, id: Number(id), equipo: equipo, perfil: AUTH.getProfile() })

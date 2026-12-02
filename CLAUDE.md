@@ -698,9 +698,8 @@ mismo permiso `mercadeo` (enlace «Parrillas» en el menú de todas las páginas
 Excel «PARRILLA <MES> <EMPRESA>.xlsx» con el que Mercadeo planea las publicaciones de redes del mes (el de referencia fue «PARRILLA AGOSTO
 PARCELAR.xlsx»: encabezado MARCA / SECCIÓN PERMANENTE / AUDIENCIA / PRODUCTOS CLAVE, filas «--- SEMANA n (10 al 16 de Agosto) — tema ---» y
 columnas FECHA, CANAL / TIPO, PRODUCTO / TEMA, PILAR DE CONTENIDO, FORMATO, PÚBLICO OBJETIVO, OBJETIVO DE LA PIEZA, COPY / TEXTO… y ESTADO).
-Es la Fase 1 que aprobó el usuario el 2026-12-02 con las recomendaciones propuestas; **Fase 2 pendiente** (no hecha): ficha técnica de productos
-por empresa (la segunda hoja del Excel), botón «Crear tarea de diseño» de una pieza al Tablero, vínculo de la parrilla aprobada con el calendario
-maestro del CRM (`mercadeo_actividades.en_calendario`) e indicadores de cumplimiento.
+Es la Fase 1 que aprobó el usuario el 2026-12-02 con las recomendaciones propuestas; la Fase 2 (fichas, tarea al Tablero, calendario maestro e
+indicadores) está más abajo, en «Parrillas · Fase 2».
 
 - **Tablas**: `mercadeo_parrillas` (UNA por empresa y mes, `UNIQUE (empresa, mes)`, `mes` = día 1; empresas: las 5 + `CHIA_ABAGO` y `TECBIHOL`, sin `OTROS`;
   encabezado, `redes` por defecto de las piezas nuevas y `pilares` = lista de pilares del mes, hasta 30), `mercadeo_parrilla_semanas` (tema por `lunes`;
@@ -738,6 +737,44 @@ maestro del CRM (`mercadeo_actividades.en_calendario`) e indicadores de cumplimi
   calendario, pieza: validaciones, publicar, pilar nuevo, archivos, comentarios, copiar copy, estados de la parrilla, cerrada en solo lectura, Lector, fallas de
   carga y de Storage, importar el Excel real de agosto —15 piezas, 3 temas, 11 pilares— y exportar a Excel ida y vuelta y PDF, móvil). **No probado con una sesión
   real** ni la subida de archivos a Storage del servidor.
+
+### Parrillas · Fase 2 (migración 0053, aplicada el 2026-12-02)
+
+Pedida por el usuario el mismo día. Cuatro piezas:
+
+- **Fichas técnicas de producto** (la segunda hoja del Excel, «RESUMEN TÉCNICO DE PRODUCTOS»): `mercadeo_productos_ficha` es un catálogo POR EMPRESA
+  (producto, tipo, registro ICA, composición, modo de acción / beneficios, dosis, activa); nombre único por empresa sin distinguir mayúsculas. Una ficha que usa
+  alguna parrilla no se borra (FK RESTRICT → se desactiva) ni cambia de empresa. `mercadeo_parrilla_productos` = los **productos clave de una parrilla** con su
+  «rol en la sección y efecto sinérgico» de ese mes (hasta 20; la ficha debe ser de la misma empresa y estar activa al agregarla; con la parrilla cerrada no se
+  tocan; bitácora `producto`). Interfaz: botón «🧪 Fichas de productos» (lista) y «🧪 Fichas de <EMPRESA>…» (parrilla) abren el catálogo (`#fichas-overlay`:
+  filtro, buscar, ver desactivadas, nueva / editar / desactivar / eliminar si no está en uso; el Lector solo «Ver»); la tarjeta «Productos clave del mes» de la
+  parrilla agrega una ficha y pide su rol (`#rol-overlay`); el modal de la pieza muestra las fichas del mes en «📚 Fichas…» para escribir el copy. Al **duplicar**
+  una parrilla (o «copiar el encabezado de la última») también se copian sus productos clave con su rol. **Importar** lee la hoja de fichas si existe (columnas
+  por título) y usa la ficha guardada si ya existe o la crea; **exportar** a Excel agrega la hoja «PRODUCTOS <EMPRESA> - FICHA» y el PDF la sección de productos.
+- **Tarea de diseño en el Tablero desde una pieza**: botón «🗂️ Crear tarea de diseño en el Tablero» en el modal de la pieza → RPC
+  `mercadeo_parrilla_crear_tarea(pieza)` (**SECURITY INVOKER**: la RLS del Tablero decide quién; usa `mercadeo_parrilla_empresa_txt` porque
+  `mercadeo_empresa_nombre` no la puede ejecutar `authenticated`). La tarea nace en «Recibido», tipo Redes, clase Mejora (Calendario aprobado si la parrilla está en
+  el calendario maestro: la regla del Tablero lo calcula por `actividad_id`), **sin responsables** (la asigna Laura, 0045), fecha límite = día antes de publicar y brief
+  de `mercadeo_parrilla_brief()` (se arma al crear; no se reescribe si la pieza cambia). `mercadeo_tareas.parrilla_pieza_id` (solo lo fija la RPC con el GUC
+  `mercadeo.creando_tarea_parrilla`; índice único parcial: una tarea abierta por pieza). **Sincronización** (nunca bloquea la pieza; WARNING si falla): pieza
+  Publicada → tarea abierta a Entregada; Descartada o eliminada → tarea abierta Cancelada (al eliminar es un BEFORE DELETE porque el ON DELETE SET NULL corre antes que
+  un AFTER). La fila de la pieza muestra «🗂️ #N» y el modal el estado, el responsable y «Abrir en el Tablero». En el **Tablero** (`mercadeo.js`) la tarjeta lleva el chip
+  «🗓️ Parrilla» (`data-act="parrilla-pieza"`, en la lista blanca del Lector) que abre `parrillas.html?pieza=<id>`, y su detalle explica la sincronización.
+- **Calendario maestro**: al aprobar la parrilla, `mercadeo_parrillas_reglas` crea (o reactiva) la actividad tipo `digital` «Parrilla de contenido · EMPRESA · Mes Año»
+  con `en_calendario = true` y la guarda en `mercadeo_parrillas.actividad_id` (solo el trigger la fija). Volver a revisión → `en_calendario = false`; cerrar → actividad
+  `cerrada`; reabrir → `en_ejecucion`; eliminar la parrilla → actividad `cancelada`. **Solo las 5 del holding** (el CRM no acepta Chía Abagó ni Tecbihol: esas parrillas
+  no entran y sus tareas cuentan como fuera de calendario). El encabezado de la parrilla lo dice y enlaza a `crm.html#actividades` (`crm.js` ahora abre la pestaña del
+  `#hash`). Bitácora `calendario` y `tarea_creada`. Decisión tomada por Claude con la recomendación aceptada: aprobar la parrilla = entrar al calendario maestro.
+- **Indicadores de cumplimiento**: pestaña «📊 Indicadores de cumplimiento» de la lista (cliente, sin migración). Filtros empresa y rango de meses (por defecto los
+  últimos 6). KPIs: piezas planeadas, cumplimiento (publicadas ÷ exigibles; exigible = no descartada con fecha pasada o ya publicada), publicadas a tiempo
+  (`publicada_fecha` ≤ fecha), atraso promedio, atrasadas ahora y descartadas; barras por empresa, por mes, por canal, por pilar, por red y por responsable; y parrillas
+  aprobadas antes de su mes y sin aprobar con el mes ya empezado. Definiciones en «¿Cómo se calculan?».
+- Probado: la migración en SQL en una transacción revertida (fichas: repetida, OTROS, otra empresa, desactivada, borrar usada, cambiar empresa; calendario: crear al aprobar,
+  forjar `actividad_id`, revisión, re-aprobar sin duplicar, cerrar, reabrir, Chía Abagó sin actividad, borrar → cancelada; tarea: campos, brief, segunda tarea, forjar
+  `parrilla_pieza_id` al crear y editar, publicada → entregada, descartada y eliminada → cancelada, nueva tras cancelar, cerrada; Evelyn sin escribir) y una prueba de humo
+  tras aplicarla; la interfaz con el arnés y el Supabase simulado (productos y rol, catálogo, aprobar → calendario, crear tarea con cambios sin guardar, publicar → entregada,
+  indicadores, duplicar con productos, importar el Excel real con y sin fichas previas, exportar con la hoja de fichas ida y vuelta, PDF, chip del Tablero → pieza, Lector,
+  móvil). **No probado con una sesión real.**
 
 ## Encuestas > pestaña Indicadores
 

@@ -25,6 +25,11 @@ var PARRILLAS = (function () {
     // Estados que exigen copy (igual que el trigger) y los que ya no cuentan como pendientes.
     CON_COPY: ['por_aprobar', 'lista', 'programada', 'publicada'],
     CERRADAS: ['publicada', 'descartada'],
+    // Estados de la tarea del Tablero ligada a una pieza (mismas etiquetas que mercadeo.js).
+    TAREA_T: { solicitada: 'Recibido', confirmada: 'Confirmada', en_produccion: 'En producción', en_validacion: 'En validación / aprobación',
+      entregada: 'Entregada / Publicada', cancelada: 'Cancelada', rechazada: 'Rechazada' },
+    TAREA_COLOR: { solicitada: '#e67e22', confirmada: '#2980b9', en_produccion: '#8e44ad', en_validacion: '#0e7490', entregada: '#27ae60', cancelada: '#a0aec0', rechazada: '#c0392b' },
+    HOLDING: ['PARCELAR', 'GREEN', 'RESO', 'IASO', 'IAS'],
   };
   var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   var DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -298,7 +303,53 @@ var PARRILLAS = (function () {
       res.filas.push(pz);
     }
     if (!res.filas.length) throw new Error('El archivo no tiene piezas que se puedan importar (filas con fecha y tema debajo de los títulos).');
+    res.fichas = leerFichas(wb, hoja, res.avisos);
     return res;
+  }
+
+  // Hoja de fichas técnicas («RESUMEN TÉCNICO DE PRODUCTOS»): títulos PRODUCTO, TIPO DE PRODUCTO, REGISTRO ICA, COMPOSICIÓN PRINCIPAL,
+  // MODO DE ACCIÓN / BENEFICIOS CLAVE, ROL EN LA SECCIÓN Y EFECTO SINÉRGICO (y DOSIS, si existe). Es opcional.
+  var COLS_FICHA = [
+    ['nombre', function (t) { return t === 'producto' || (t.indexOf('producto') === 0 && t.indexOf('tipo') < 0 && t.indexOf('clave') < 0); }],
+    ['tipo', function (t) { return t.indexOf('tipo') >= 0; }],
+    ['registro_ica', function (t) { return t.indexOf('registro') >= 0 || t === 'ica'; }],
+    ['composicion', function (t) { return t.indexOf('composicion') >= 0; }],
+    ['beneficios', function (t) { return t.indexOf('modo de accion') >= 0 || t.indexOf('beneficio') >= 0; }],
+    ['rol', function (t) { return t.indexOf('rol ') === 0 || t === 'rol' || t.indexOf('sinergi') >= 0; }],
+    ['dosis', function (t) { return t.indexOf('dosis') >= 0; }],
+  ];
+  var LIM_FICHA = { nombre: 100, tipo: 200, registro_ica: 60, composicion: 1500, beneficios: 2000, rol: 1500, dosis: 500 };
+  function leerFichas(wb, hojaParrilla, avisos) {
+    var out = [];
+    wb.worksheets.forEach(function (ws) {
+      if (ws === hojaParrilla || out.length) return;
+      var maxF = Math.min(ws.rowCount, 40), fila = 0, cols = {};
+      for (var r = 1; r <= maxF && !fila; r++) {
+        var c = {}, row = ws.getRow(r);
+        for (var k = 1; k <= Math.min(ws.columnCount || 20, 20); k++) {
+          var t = sinTildes(txt(valorCelda(row.getCell(k).value)));
+          if (!t) continue;
+          for (var j = 0; j < COLS_FICHA.length; j++) if (!c[COLS_FICHA[j][0]] && COLS_FICHA[j][1](t)) { c[COLS_FICHA[j][0]] = k; break; }
+        }
+        if (c.nombre && (c.registro_ica || c.composicion || c.beneficios)) { fila = r; cols = c; }
+      }
+      if (!fila) return;
+      for (r = fila + 1; r <= ws.rowCount; r++) {
+        var rw = ws.getRow(r), f = {};
+        Object.keys(cols).forEach(function (key) {
+          var v = txt(valorCelda(rw.getCell(cols[key]).value));
+          if (v.length > LIM_FICHA[key]) { avisos.push('Fichas, fila ' + r + ': «' + key + '» se recortó a ' + LIM_FICHA[key] + ' caracteres.'); v = v.slice(0, LIM_FICHA[key]); }
+          f[key] = v;
+        });
+        if (!f.nombre) continue;
+        if (f.nombre.length < 2) { avisos.push('Fichas, fila ' + r + ': nombre de producto muy corto; no se importa.'); continue; }
+        f.nombre = f.nombre.replace(/\s+/g, ' ');
+        if (out.some(function (x) { return sinTildes(x.nombre) === sinTildes(f.nombre); })) continue;
+        if (out.length >= 20) { avisos.push('Fichas: más de 20 productos; solo se importan los primeros 20.'); break; }
+        out.push(f);
+      }
+    });
+    return out;
   }
 
   // Mes y año más probables: el mes que más se repite en las fechas (o el del título); el año, el que hace coincidir más días de
@@ -384,7 +435,8 @@ var PARRILLAS = (function () {
     return ('PARRILLA ' + MESES[fecha(par.mes).getMonth()].toUpperCase() + ' ' + fecha(par.mes).getFullYear() + ' ' + etiquetaEmpresa(par.empresa))
       .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 _-]+/g, '').trim();
   }
-  async function exportarExcel(par, piezas, semanas, nombres) {
+  // productos: [{ nombre, tipo, registro_ica, composicion, beneficios, dosis, rol }] (fichas de la parrilla, migración 0053).
+  async function exportarExcel(par, piezas, semanas, nombres, productos) {
     await cargarExcelJS();
     var wb = new window.ExcelJS.Workbook();
     wb.creator = 'Panel de Mercadeo';
@@ -449,6 +501,7 @@ var PARRILLAS = (function () {
         r++;
       });
     });
+    if ((productos || []).length) hojaFichas(wb, par, productos);
     var buf = await wb.xlsx.writeBuffer();
     var blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     var a = document.createElement('a');
@@ -456,6 +509,30 @@ var PARRILLAS = (function () {
     a.download = nombreBase(par) + '.xlsx';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+
+  // Segunda hoja: «RESUMEN TÉCNICO DE PRODUCTOS» como en el Excel de Mercadeo (más Dosis).
+  function hojaFichas(wb, par, productos) {
+    var nom = ('PRODUCTOS ' + etiquetaEmpresa(par.empresa) + ' - FICHA').replace(/[\[\]:*?\/\\]/g, '').slice(0, 31);
+    var ws = wb.addWorksheet(nom);
+    [4, 18, 25, 15, 32, 45, 35, 25].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
+    ws.getCell('B2').value = 'RESUMEN TÉCNICO DE PRODUCTOS — ' + (par.marca || nombreEmpresa(par.empresa));
+    ws.getCell('B2').font = { bold: true, size: 13, color: { argb: AZUL } };
+    var tit = ['PRODUCTO', 'TIPO DE PRODUCTO', 'REGISTRO ICA', 'COMPOSICIÓN PRINCIPAL', 'MODO DE ACCIÓN / BENEFICIOS CLAVE', 'ROL EN LA SECCIÓN Y EFECTO SINÉRGICO', 'DOSIS'];
+    tit.forEach(function (t, i) {
+      var c = ws.getRow(4).getCell(i + 2);
+      c.value = t; c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: AZUL } };
+    });
+    ws.getRow(4).height = 30;
+    productos.forEach(function (f, i) {
+      var row = ws.getRow(5 + i);
+      [f.nombre, f.tipo, f.registro_ica, f.composicion, f.beneficios, f.rol, f.dosis].forEach(function (v, k) {
+        var c = row.getCell(k + 2);
+        c.value = v || ''; c.alignment = { wrapText: true, vertical: 'top' };
+        if (k === 0) c.font = { bold: true };
+      });
+    });
   }
 
   function estadoParrillaTxt(par) {
@@ -475,7 +552,7 @@ var PARRILLAS = (function () {
       .replace(/[^\n -~¡-ÿ]/g, '')
       .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n');
   }
-  function pdf(par, piezas, semanas, nombres, generadoPor) {
+  function pdf(par, piezas, semanas, nombres, generadoPor, productos) {
     var jsPDF = window.jspdf && window.jspdf.jsPDF;
     if (!jsPDF) throw new Error('La librería de PDF no cargó; recarga la página');
     var doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' });
@@ -498,6 +575,21 @@ var PARRILLAS = (function () {
         body: info.map(function (x) { return [L(x[0]) + ':', L(x[1])]; }),
       });
       y = doc.lastAutoTable.finalY + 3;
+    }
+    // Productos clave del mes con su ficha técnica (migración 0053).
+    if ((productos || []).length) {
+      doc.autoTable({
+        startY: y, margin: { left: M, right: M }, rowPageBreak: 'avoid',
+        head: [['Producto clave', 'Tipo / registro ICA', 'Composición principal', 'Modo de acción / beneficios', 'Rol este mes y dosis']],
+        body: productos.map(function (f) {
+          return [L(f.nombre), L([f.tipo, f.registro_ica].filter(Boolean).join('\n')), L(f.composicion), L(f.beneficios),
+            L([f.rol, f.dosis ? 'Dosis: ' + f.dosis : ''].filter(Boolean).join('\n'))];
+        }),
+        styles: { fontSize: 7, cellPadding: 1.2, valign: 'top', overflow: 'linebreak', lineColor: [226, 232, 240], lineWidth: 0.1 },
+        headStyles: { fillColor: [10, 37, 64], textColor: 255, fontStyle: 'bold' },
+        columnStyles: { 0: { cellWidth: 28, fontStyle: 'bold' }, 1: { cellWidth: 38 } },
+      });
+      y = doc.lastAutoTable.finalY + 4;
     }
     var body = [];
     semanasDelMes(par.mes).forEach(function (s) {
@@ -540,10 +632,10 @@ var PARRILLAS = (function () {
     return doc;
   }
   // Abre el PDF en una pestaña nueva (se abre dentro del clic para que el navegador no la bloquee); si la bloquea, se descarga.
-  function verPdf(par, piezas, semanas, nombres, generadoPor) {
+  function verPdf(par, piezas, semanas, nombres, generadoPor, productos) {
     var w = window.open('', '_blank');
     try {
-      var doc = pdf(par, piezas, semanas, nombres, generadoPor);
+      var doc = pdf(par, piezas, semanas, nombres, generadoPor, productos);
       if (w) w.location.href = doc.output('bloburl');
       else doc.save(nombreBase(par) + '.pdf');
     } catch (err) {
