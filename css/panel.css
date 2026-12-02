@@ -829,3 +829,8 @@ tr.pr-inactiva td { opacity: 0.6; }
   .pr-prod-add { flex-wrap: wrap; width: 100%; }
   .pr-prod-add .ef { min-width: 0; width: 100%; max-width: none; }
 }
+/* Parrillas: pilares sugeridos (encabezado) */
+.pr-sugeridos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.pr-sugeridos:empty { display: none; }
+.pr-sug { background: #f3e8ff; color: #6b21a8; border: 1px dashed #c4b5fd; border-radius: 14px; padding: 2px 10px; font-size: 0.76rem; font-weight: 700; cursor: pointer; font-family: inherit; }
+.pr-sug:hover { background: #ede9fe; border-style: solid; }

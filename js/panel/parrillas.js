@@ -16,8 +16,6 @@
   var puede = AUTH.canManageMercadeo(), esAdmin = AUTH.isAdmin(), perfil = AUTH.getProfile();
   var hoy = today();
   var MAX_ARCHIVO = 25 * 1024 * 1024, MAX_ADJ = 20;
-  var FORMATOS_BASE = ['Carrusel (3 slides)', 'Video reel', 'Imagen única', 'Infografía', 'Historia con encuesta', 'Historia con cuestionario',
-    'Historia informativa', 'Historia con caja de preguntas', 'Historia con botón de contacto', 'Transmisión en vivo'];
 
   // ── Estado ──
   var parrillas = [], resumen = {}, piezasTodas = [];
@@ -95,7 +93,6 @@
       return false;
     }
     resumir();
-    sugerencias();
     if (primera) {
       $('estado-carga').style.display = 'none';
       rellenarFiltrosLista();
@@ -116,23 +113,6 @@
       if (z.estado === 'publicada') r.publicadas++;
       else if (z.fecha < hoy) r.atrasadas++;
       if (z.estado === 'por_aprobar') r.porAprobar++;
-    });
-  }
-
-  // Sugerencias de formato y público: lo más usado en todas las parrillas + una base.
-  function sugerencias() {
-    ['formato', 'publico'].forEach(function (campo) {
-      var cuenta = {}, texto = {};
-      piezasTodas.forEach(function (z) {
-        var v = String(z[campo] || '').trim();
-        if (!v) return;
-        var k = P.sinTildes(v);
-        cuenta[k] = (cuenta[k] || 0) + 1;
-        if (!texto[k]) texto[k] = v;
-      });
-      var lista = Object.keys(cuenta).sort(function (a, b) { return cuenta[b] - cuenta[a]; }).slice(0, 40).map(function (k) { return texto[k]; });
-      if (campo === 'formato') FORMATOS_BASE.forEach(function (f) { if (!lista.some(function (x) { return P.sinTildes(x) === P.sinTildes(f); })) lista.push(f); });
-      $('z-dl-' + campo).innerHTML = lista.map(function (v) { return '<option value="' + esc(v) + '">'; }).join('');
     });
   }
 
@@ -617,6 +597,39 @@
     cargarLista(false);
   }
 
+  // ══════════════ Formato y público: listas con «Otro» (CAT.FORMATOS / CAT.PUBLICOS) ══════════════
+  // Se guarda el texto de la opción o el escrito en «Otro». Un valor guardado que no está en la lista se muestra como «Otro» con su texto.
+  function pintarFormato(valor) {
+    var v = String(valor || '').trim(), opc = P.formatoOpcion(v);
+    $('z-formato').innerHTML = '<option value="">Sin definir</option>' + CAT.FORMATOS.map(function (g) {
+      return '<optgroup label="' + esc(g[0]) + '">' + g[1].map(function (o) { return '<option value="' + esc(o) + '">' + esc(o) + '</option>'; }).join('') + '</optgroup>';
+    }).join('') + '<option value="__otro">Otro…</option>';
+    $('z-formato').value = v ? (opc || '__otro') : '';
+    $('z-formato-otro').value = v && !opc ? v : '';
+    actualizarFormatoOtro();
+  }
+  function actualizarFormatoOtro() { $('z-formato-otro').style.display = $('z-formato').value === '__otro' ? '' : 'none'; }
+  function leerFormato() {
+    var v = $('z-formato').value;
+    return v === '__otro' ? $('z-formato-otro').value.replace(/\s+/g, ' ').trim() : v;
+  }
+  function pintarPublico(cont, otroId, clase, valor) {
+    var pp = P.publicoPartes(valor);
+    $(cont).innerHTML = CAT.PUBLICOS.map(function (o) {
+      return '<label><input type="checkbox" class="' + clase + '" value="' + esc(o) + '"' + (pp.marcados.indexOf(o) >= 0 ? ' checked' : '') + '> ' + esc(o) + '</label>';
+    }).join('') + '<label><input type="checkbox" class="' + clase + '-otro" data-otro="' + otroId + '"' + (pp.otro ? ' checked' : '') + '> Otro</label>';
+    $(otroId).value = pp.otro;
+    $(otroId).style.display = pp.otro ? '' : 'none';
+  }
+  function leerPublico(clase, otroId) {
+    var otro = document.querySelector('.' + clase + '-otro');
+    return P.publicoTexto(marcados(clase), otro && otro.checked ? $(otroId).value : '');
+  }
+  function otroSinTexto(clase, otroId) {
+    var otro = document.querySelector('.' + clase + '-otro');
+    return !!(otro && otro.checked && !$(otroId).value.trim());
+  }
+
   // ══════════════ Encabezado (nueva / editar / duplicar) ══════════════
   function pintarRedesChecks(cont, sel, clase) {
     $(cont).innerHTML = CAT.REDES.map(function (r) {
@@ -641,7 +654,7 @@
     $('p-marca').value = p.marca || '';
     $('p-seccion').value = p.seccion_permanente || '';
     $('p-estrategia').value = p.estrategia || '';
-    $('p-audiencia').value = p.audiencia || '';
+    pintarPublico('p-audiencia', 'p-audiencia-otro', 'p-aud', p.audiencia);
     $('p-productos').value = p.productos_clave || '';
     pintarRedesChecks('p-redes', p.redes && p.redes.length ? p.redes : ['instagram', 'facebook'], 'p-red');
     encPilares = (p.pilares || []).slice();
@@ -702,6 +715,13 @@
       return '<span class="ev-prod"><span>' + esc(n) + (u ? ' <small>(' + u + ')</small>' : '') + '</span><button type="button" data-act="pilar-quitar" data-id="' + i + '"' +
         (u ? ' disabled title="Lo usan ' + u + ' pieza(s): cámbialas antes de quitarlo"' : '') + ' aria-label="Quitar ' + esc(n) + '">✕</button></span>';
     }).join('');
+    pintarSugeridos();
+  }
+  function pintarSugeridos() {
+    var sug = CAT.PILARES_SUGERIDOS.filter(function (x) { return !encPilares.some(function (y) { return P.sinTildes(y) === P.sinTildes(x); }); });
+    $('p-pilares-sug').innerHTML = sug.length && encPilares.length < 30 ? '<span class="ef-help">Sugeridos:</span> ' + sug.map(function (x) {
+      return '<button type="button" class="pr-sug" data-act="pilar-sugerido" data-id="' + esc(x) + '">＋ ' + esc(x) + '</button>';
+    }).join('') : '';
   }
   function agregarPilar() {
     var n = $('p-pilar-in').value.replace(/\s+/g, ' ').trim();
@@ -718,7 +738,7 @@
   function leerEncabezado() {
     return {
       marca: $('p-marca').value.trim(), estrategia: $('p-estrategia').value.trim(), seccion_permanente: $('p-seccion').value.trim(),
-      audiencia: $('p-audiencia').value.trim(), productos_clave: $('p-productos').value.trim(), redes: marcados('p-red'), pilares: encPilares.slice(),
+      audiencia: leerPublico('p-aud', 'p-audiencia-otro'), productos_clave: $('p-productos').value.trim(), redes: marcados('p-red'), pilares: encPilares.slice(),
     };
   }
 
@@ -728,6 +748,7 @@
     if ($('p-pilar-in').value.trim()) agregarPilar();
     var d = leerEncabezado();
     if (!d.redes.length) { showToast('Marca al menos una red social', '#e74c3c'); return; }
+    if (otroSinTexto('p-aud', 'p-audiencia-otro')) { showToast('Escribe la otra audiencia o desmarca «Otro»', '#e74c3c'); $('p-audiencia-otro').focus(); return; }
     guardando = true;
     $('p-guardar').disabled = true;
     try {
@@ -735,6 +756,7 @@
         var cambios = {};
         Object.keys(d).forEach(function (k) {
           var a = d[k], b = actual[k];
+          if (k === 'audiencia' && P.publicoNormal(a) === P.publicoNormal(b)) return;   // mismo contenido, escrito distinto
           if (Array.isArray(a) ? a.join('|') !== (b || []).join('|') : a !== (b || '')) cambios[k] = a;
         });
         if (!Object.keys(cambios).length) { MODAL.close('parrilla-overlay'); return; }
@@ -824,8 +846,8 @@
     $('z-hora').value = hhmm(b.hora);
     pintarRedesChecks('z-redes', b.redes && b.redes.length ? b.redes : (actual.redes || ['instagram']), 'z-red');
     $('z-tema').value = b.tema || '';
-    $('z-formato').value = b.formato || '';
-    $('z-publico').value = b.publico || '';
+    pintarFormato(b.formato);
+    pintarPublico('z-publico', 'z-publico-otro', 'z-pub', b.publico);
     $('z-objetivo').value = b.objetivo || '';
     $('z-texto').value = b.texto || '';
     $('z-link').value = z ? (z.link_publicacion || '') : '';
@@ -899,7 +921,7 @@
     return {
       fecha: $('z-fecha').value, hora: $('z-hora').value || null, canal: $('z-canal').value, redes: marcados('z-red'),
       tema: $('z-tema').value.trim(), pilar: pil && pil !== '__nuevo' ? pil : null,
-      formato: $('z-formato').value.trim(), publico: $('z-publico').value.trim(), objetivo: $('z-objetivo').value.trim(), texto: $('z-texto').value.trim(),
+      formato: leerFormato(), publico: leerPublico('z-pub', 'z-publico-otro'), objetivo: $('z-objetivo').value.trim(), texto: $('z-texto').value.trim(),
       estado: estado, responsable: $('z-resp').value || null, link_publicacion: $('z-link').value.trim() || null,
       publicada_fecha: estado === 'publicada' ? ($('z-pubfecha').value || hoy) : null,
     };
@@ -908,12 +930,15 @@
     if (!d.fecha || d.fecha < actual.mes || d.fecha > P.finDeMes(actual.mes)) return ['La fecha debe estar dentro de ' + P.mesTxt(actual.mes), 'z-fecha'];
     if (d.tema.length < 3) return ['Escribe el producto / tema (al menos 3 caracteres)', 'z-tema'];
     if (!d.redes.length) return ['Marca al menos una red social', 'z-redes'];
+    if ($('z-formato').value === '__otro' && !d.formato) return ['Escribe el formato o elige uno de la lista', 'z-formato-otro'];
+    if (otroSinTexto('z-pub', 'z-publico-otro')) return ['Escribe el otro público o desmarca «Otro»', 'z-publico-otro'];
     if (CAT.CON_COPY.indexOf(d.estado) >= 0 && !d.texto) return ['Escribe el copy antes de pasar la pieza a «' + P.etiqueta(CAT.ESTADOS, d.estado) + '»', 'z-texto'];
     if (d.estado === 'publicada' && d.publicada_fecha > hoy) return ['La fecha de publicación no puede ser futura', 'z-pubfecha'];
     if (d.link_publicacion && !/^https?:\/\/\S+$/i.test(d.link_publicacion)) return ['El link debe empezar por https:// (cópialo de la publicación)', 'z-link'];
     return null;
   }
   function igual(k, a, b) {
+    if (k === 'publico') return P.publicoNormal(a) === P.publicoNormal(b);
     if (k === 'redes') return (a || []).join('|') === (b || []).join('|');
     if (k === 'hora') return hhmm(a) === hhmm(b);
     return (a === null || a === undefined ? '' : String(a)) === (b === null || b === undefined ? '' : String(b));
@@ -1450,6 +1475,12 @@
     var porCanal = agrupar(function (z) { return z.canal; }, function (k) { return P.etiqueta(CAT.CANALES, k); });
     var porPilar = agrupar(function (z) { return z.pilar || '(sin pilar)'; }, function (k) { return k; });
     var porRed = agrupar(function (z) { return z.redes || []; }, function (k) { return P.etiqueta(CAT.REDES, k); });
+    var porFormato = agrupar(function (z) { return z.formato || '(sin formato)'; }, function (k) { return k; });
+    var porPublico = agrupar(function (z) {
+      var pp = P.publicoPartes(z.publico), ks = pp.marcados.slice();
+      if (pp.otro) ks.push('Otro');
+      return ks.length ? ks : ['(sin público)'];
+    }, function (k) { return k; });
     var porResp = agrupar(function (z) { return z.responsable || '__sin'; }, function (k) { return k === '__sin' ? 'Sin responsable' : nombreDe(k); });
 
     var aprob = pars.filter(function (p) { return p.aprobada_en; });
@@ -1468,6 +1499,8 @@
       tarjeta('Por canal', 'piezas planeadas', barras(itemsConteo(porCanal))) +
       tarjeta('Por pilar de contenido', 'piezas planeadas', barras(itemsConteo(porPilar).slice(0, 15))) +
       tarjeta('Por red social', 'una pieza cuenta en cada red', barras(itemsConteo(porRed))) +
+      tarjeta('Por formato', 'piezas planeadas', barras(itemsConteo(porFormato).slice(0, 15))) +
+      tarjeta('Por público objetivo', 'una pieza cuenta en cada público', barras(itemsConteo(porPublico))) +
       tarjeta('Por responsable', 'piezas planeadas', barras(itemsConteo(porResp)), true) +
       '</div>';
     $('ki-cuerpo').innerHTML = html;
@@ -1560,9 +1593,11 @@
       var canal = P.etiqueta(CAT.CANALES, z.canal), est = P.etiqueta(CAT.ESTADOS, z.estado);
       return '<tr><td>' + z._fila + '</td><td>' + esc(P.fechaCorta(z.fecha)) + (z.hora ? ' ' + esc(z.hora) : '') + '</td>' +
         '<td>' + esc(canal) + (z._canalTexto && P.sinTildes(z._canalTexto) !== P.sinTildes(canal) ? '<div class="ef-help">«' + esc(z._canalTexto) + '»</div>' : '') + '</td>' +
-        '<td>' + esc(trunc(z.tema, 90)) + '</td><td>' + esc(z.pilar || '') + '</td>' +
+        '<td>' + esc(trunc(z.tema, 90)) + '</td>' +
+        '<td>' + esc(z.formato) + (z._formatoTexto && P.sinTildes(z._formatoTexto) !== P.sinTildes(z.formato) ? '<div class="ef-help">«' + esc(z._formatoTexto) + '»</div>' : '') + '</td>' +
+        '<td>' + esc(z.pilar || '') + '</td>' +
         '<td>' + esc(est) + (z._estadoTexto && P.sinTildes(z._estadoTexto) !== P.sinTildes(est) ? '<div class="ef-help">«' + esc(z._estadoTexto) + '»</div>' : '') + '</td></tr>';
-    }).join('') || '<tr><td colspan="6" class="mk-sin">Ninguna pieza para importar con este mes.</td></tr>';
+    }).join('') || '<tr><td colspan="7" class="mk-sin">Ninguna pieza para importar con este mes.</td></tr>';
     var listo = puede && empresa && mes && !existe && arm.piezas.length && redes.length;
     $('i-importar').disabled = !listo;
     $('i-pie').textContent = listo ? 'Se crea la parrilla de ' + etiquetaEmpresa(empresa) + ' · ' + P.mesTxt(mes) + ' en borrador con ' + arm.piezas.length + ' pieza(s).' : '';
@@ -1577,7 +1612,7 @@
     try {
       var ins = await _sb.from('mercadeo_parrillas').insert({
         empresa: empresa, mes: mes, marca: importado.marca.slice(0, P.LIMITES.marca), estrategia: importado.estrategia.slice(0, P.LIMITES.estrategia),
-        seccion_permanente: importado.seccion.slice(0, P.LIMITES.seccion), audiencia: importado.audiencia.slice(0, P.LIMITES.audiencia),
+        seccion_permanente: importado.seccion.slice(0, P.LIMITES.seccion), audiencia: P.publicoNormal(importado.audiencia).slice(0, P.LIMITES.audiencia),
         productos_clave: importado.productos.slice(0, P.LIMITES.productos), redes: redes, pilares: arm.pilares,
       }).select('id').single();
       if (ins.error) throw ins.error;
@@ -1672,6 +1707,11 @@
       if (p) { llenarEncabezado(p); encCopiarDe = p.id; showToast('Encabezado de ' + P.mesTxt(p.mes) + ' copiado (también sus productos clave): ajústalo y guarda'); }
     },
     'pilar-agregar': agregarPilar,
+    'pilar-sugerido': function (nom) {
+      if (encPilares.length >= 30 || encPilares.some(function (y) { return P.sinTildes(y) === P.sinTildes(nom); })) return;
+      encPilares.push(nom);
+      pintarPilares();
+    },
     'pilar-quitar': function (i) { encPilares.splice(Number(i), 1); pintarPilares(); },
     'vista': function (v) { vista = v; renderVista(); },
     'filtros-limpiar': function () { ['z-f-canal', 'z-f-estado', 'z-f-resp', 'z-f-buscar'].forEach(function (k) { $(k).value = ''; }); renderVista(); },
@@ -1732,6 +1772,14 @@
   });
   $('z-pilar-nuevo').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); crearPilarDesdePieza(); } });
   $('z-estado').addEventListener('change', actualizarPubFecha);
+  $('z-formato').addEventListener('change', function () { actualizarFormatoOtro(); if (this.value === '__otro') $('z-formato-otro').focus(); });
+  // Casilla «Otro» de público y audiencia: muestra u oculta su campo de texto.
+  document.addEventListener('change', function (e) {
+    var otro = e.target && e.target.getAttribute && e.target.getAttribute('data-otro');
+    if (!otro) return;
+    $(otro).style.display = e.target.checked ? '' : 'none';
+    if (e.target.checked) $(otro).focus(); else $(otro).value = '';
+  });
   $('z-texto').addEventListener('input', contarCopy);
   $('z-files').addEventListener('change', function () { subirArchivos(this.files, this); });
   $('i-file').addEventListener('change', function () { leerArchivoImport(this.files[0]); });

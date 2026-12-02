@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mercadeo — Parrillas de contenido</title>
-<link rel="stylesheet" href="../css/panel.css?v=20261202b">
+<link rel="stylesheet" href="../css/panel.css?v=20261202c">
 </head>
 <body data-modulo="mercadeo" class="pr-page">
   <div class="header">
@@ -161,8 +161,9 @@
             <input class="ef" id="p-seccion" maxlength="300" autocomplete="off" placeholder="p. ej. Rompiendo Mitos del Agro"></div>
           <div style="grid-column:1/-1"><label class="ef-label" for="p-estrategia">Estrategia del mes</label>
             <textarea class="ef" id="p-estrategia" rows="2" maxlength="1000" placeholder="p. ej. Estrategia digital con la sección … | 3 publicaciones por semana + historias"></textarea></div>
-          <div><label class="ef-label" for="p-audiencia">Audiencia</label>
-            <input class="ef" id="p-audiencia" maxlength="300" autocomplete="off" placeholder="p. ej. Agricultores, agrónomos y almacenes"></div>
+          <div style="grid-column:1/-1"><span class="ef-label">Audiencia</span>
+            <div class="mk-checks" id="p-audiencia" role="group" aria-label="Audiencia"></div>
+            <input class="ef" id="p-audiencia-otro" maxlength="150" autocomplete="off" placeholder="¿Qué otra audiencia?" aria-label="Otra audiencia" style="display:none;margin-top:6px"></div>
           <div><label class="ef-label" for="p-productos">Productos clave</label>
             <input class="ef" id="p-productos" maxlength="500" autocomplete="off" placeholder="p. ej. NOI-1 (Inductor) + MERO BRIO (Bioestimulante)"></div>
           <div style="grid-column:1/-1"><span class="ef-label">Redes de la parrilla *</span>
@@ -172,6 +173,7 @@
             <div class="ev-prods" id="p-pilares"></div>
             <div class="ev-prod-fila"><input class="ef" id="p-pilar-in" maxlength="100" autocomplete="off" placeholder="Escribe un pilar y pulsa Enter (p. ej. Educativo, Interacción, Comercial B2B)" aria-label="Nuevo pilar">
               <button type="button" class="btn-secondary pr-btn" data-act="pilar-agregar">➕ Agregar</button></div>
+            <div class="pr-sugeridos" id="p-pilares-sug"></div>
             <div class="ef-help">Cada pieza se clasifica en uno de estos pilares (hasta 30). Un pilar que ya usa alguna pieza no se puede quitar.</div></div>
         </div>
       </div>
@@ -204,9 +206,12 @@
               <input class="ef" id="z-pilar-nuevo" maxlength="100" autocomplete="off" placeholder="Nombre del pilar" aria-label="Nombre del pilar nuevo">
               <button type="button" class="btn-secondary pr-btn" data-act="pilar-crear">Agregar</button></div></div>
           <div><label class="ef-label" for="z-formato">Formato</label>
-            <input class="ef" id="z-formato" maxlength="150" autocomplete="off" list="z-dl-formato" placeholder="p. ej. Carrusel (3 slides)"></div>
-          <div><label class="ef-label" for="z-publico">Público objetivo</label>
-            <input class="ef" id="z-publico" maxlength="300" autocomplete="off" list="z-dl-publico" placeholder="p. ej. Agricultores y agrónomos"></div>
+            <select class="ef" id="z-formato"></select>
+            <input class="ef" id="z-formato-otro" maxlength="150" autocomplete="off" placeholder="Escribe el formato" aria-label="Otro formato" style="display:none;margin-top:6px"></div>
+          <div></div>
+          <div style="grid-column:1/-1"><span class="ef-label">Público objetivo</span>
+            <div class="mk-checks" id="z-publico" role="group" aria-label="Público objetivo"></div>
+            <input class="ef" id="z-publico-otro" maxlength="150" autocomplete="off" placeholder="¿Qué otro público?" aria-label="Otro público" style="display:none;margin-top:6px"></div>
           <div style="grid-column:1/-1"><label class="ef-label" for="z-objetivo">Objetivo de la pieza</label>
             <textarea class="ef" id="z-objetivo" rows="2" maxlength="1000"></textarea></div>
           <div style="grid-column:1/-1">
@@ -267,8 +272,6 @@
       </div>
     </div>
   </div>
-  <datalist id="z-dl-formato"></datalist>
-  <datalist id="z-dl-publico"></datalist>
 
   <!-- ══ Modal: tema de la semana ══ -->
   <div class="overlay over" id="semana-overlay" role="dialog" aria-modal="true" aria-labelledby="semana-titulo">
@@ -373,7 +376,7 @@
           <div id="i-avisos"></div>
           <div class="table-wrap pr-i-tabla">
             <table class="mk-mini">
-              <thead><tr><th>Fila</th><th>Fecha</th><th>Canal</th><th>Producto / tema</th><th>Pilar</th><th>Estado</th></tr></thead>
+              <thead><tr><th>Fila</th><th>Fecha</th><th>Canal</th><th>Producto / tema</th><th>Formato</th><th>Pilar</th><th>Estado</th></tr></thead>
               <tbody id="i-body"></tbody>
             </table>
           </div>
@@ -394,9 +397,9 @@
   <script src="../js/shared/modal.js?v=20261006"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
-  <script src="../js/panel/parrillas-lib.js?v=20261202b"></script>
+  <script src="../js/panel/parrillas-lib.js?v=20261202c"></script>
   <script src="../js/panel/auth.js?v=20261123"></script>
   <script src="../js/shared/solo-lectura.js?v=20261202b"></script>
-  <script src="../js/panel/parrillas.js?v=20261202b"></script>
+  <script src="../js/panel/parrillas.js?v=20261202c"></script>
 </body>
 </html>

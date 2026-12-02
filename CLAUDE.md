@@ -738,6 +738,27 @@ indicadores) está más abajo, en «Parrillas · Fase 2».
   carga y de Storage, importar el Excel real de agosto —15 piezas, 3 temas, 11 pilares— y exportar a Excel ida y vuelta y PDF, móvil). **No probado con una sesión
   real** ni la subida de archivos a Storage del servidor.
 
+### Parrillas · listas con «Otro» (sin migración, 2026-12-02)
+
+Pedido del usuario: los campos que en el Excel se repiten con pocas variantes son listas con opción «Otro». Catálogos en `parrillas-lib.js` (`CAT.FORMATOS`,
+`CAT.PUBLICOS`, `CAT.PILARES_SUGERIDOS`), aprobados tal como se propusieron; para cambiarlos basta editar esas listas (en la BD se guarda el TEXTO de la opción o el
+escrito en «Otro», no códigos).
+- **Formato** (pieza): desplegable agrupado por canal — Feed: Imagen única, Carrusel, Infografía · Reel / video: Video reel · Historia: informativa, con encuesta, con
+  cuestionario (quiz), con caja de preguntas, con botón de contacto, paso a paso · En vivo: Transmisión en vivo — más «Otro…» con campo de texto. Un valor guardado que no
+  coincide exacto con una opción (p. ej. «Carrusel (3 slides)» de antes) se muestra como «Otro» con su texto: nada se reescribe solo.
+- **Público objetivo** (pieza) y **Audiencia** (encabezado): casillas (varias) Agricultores, Agrónomos, Aplicadores, Exportadores, Almacenes y distribuidores,
+  Comercializadores, Toda la comunidad + «Otro» con texto. Se guarda «Agricultores, Agrónomos[, otro]» en el orden de la lista; `publicoPartes` también entiende el
+  texto del Excel («Agricultores y Agrónomos», «Agrónomos y Cultivadores» → Agricultores + Agrónomos), y comparar con `publicoNormal` evita reenviar un cambio que solo
+  es de escritura. «Otro» marcado sin texto no se guarda.
+- **Pilares sugeridos**: botones «＋» en el encabezado con los del Excel (Educativo / Fisiología, Producto, Interacción, Confianza, Comercial B2B, Comunidad,
+  Práctico / Cuidado, Sostenibilidad / Calidad, Guía de aplicación, Solución integrada); se ocultan los que ya están.
+- **Importar**: el formato del Excel se lleva a la opción por palabras clave (`formatoDe`; la vista previa muestra «Video reel ← «Video REEL Educativo…»»; lo que no
+  se reconoce entra tal cual = «Otro») y público y audiencia se normalizan. Con el Excel de agosto, los 15 formatos caen en la lista. El detalle «(3 slides)» o
+  «Educativo y Dinámico» ya no va en el formato.
+- **Indicadores**: tarjetas nuevas «Por formato» y «Por público objetivo».
+- Probado con el arnés y el Supabase simulado (valor viejo como «Otro» sin reenvío, elegir de la lista, «Otro» vacío en formato y en público, casillas + otro,
+  audiencia y pilar sugerido en el encabezado, importar el Excel real, indicadores, Lector con los campos bloqueados). No probado con una sesión real.
+
 ### Parrillas · Fase 2 (migración 0053, aplicada el 2026-12-02)
 
 Pedida por el usuario el mismo día. Cuatro piezas:

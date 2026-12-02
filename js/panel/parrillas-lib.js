@@ -30,6 +30,18 @@ var PARRILLAS = (function () {
       entregada: 'Entregada / Publicada', cancelada: 'Cancelada', rechazada: 'Rechazada' },
     TAREA_COLOR: { solicitada: '#e67e22', confirmada: '#2980b9', en_produccion: '#8e44ad', en_validacion: '#0e7490', entregada: '#27ae60', cancelada: '#a0aec0', rechazada: '#c0392b' },
     HOLDING: ['PARCELAR', 'GREEN', 'RESO', 'IASO', 'IAS'],
+    // Listas de los formularios (tomadas del Excel de la parrilla de agosto de Parcelar), con «Otro» para lo que no esté. Se guarda el texto
+    // de la opción (o el escrito en «Otro»): no hay códigos en la BD, así que cambiar una lista no exige migración.
+    FORMATOS: [
+      ['Feed', ['Imagen única', 'Carrusel', 'Infografía']],
+      ['Reel / video', ['Video reel']],
+      ['Historia', ['Historia informativa', 'Historia con encuesta', 'Historia con cuestionario (quiz)', 'Historia con caja de preguntas',
+        'Historia con botón de contacto', 'Historia paso a paso']],
+      ['En vivo', ['Transmisión en vivo']],
+    ],
+    PUBLICOS: ['Agricultores', 'Agrónomos', 'Aplicadores', 'Exportadores', 'Almacenes y distribuidores', 'Comercializadores', 'Toda la comunidad'],
+    PILARES_SUGERIDOS: ['Educativo / Fisiología', 'Producto', 'Interacción', 'Confianza', 'Comercial B2B', 'Comunidad', 'Práctico / Cuidado',
+      'Sostenibilidad / Calidad', 'Guía de aplicación', 'Solución integrada'],
   };
   var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   var DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -72,6 +84,63 @@ var PARRILLAS = (function () {
     }
     return out;
   }
+
+  // ── Formato y público: listas con «Otro» ──
+  function formatosPlanos() { return CAT.FORMATOS.reduce(function (a, g) { return a.concat(g[1]); }, []); }
+  // La opción de la lista que corresponde EXACTAMENTE al texto (sin mayúsculas ni tildes), o null.
+  function formatoOpcion(t) {
+    var n = sinTildes(String(t || '').trim());
+    return n ? formatosPlanos().filter(function (o) { return sinTildes(o) === n; })[0] || null : null;
+  }
+  // Al importar: la opción más parecida por palabras clave («Video REEL Educativo» → Video reel), o null si no se reconoce.
+  function formatoDe(t) {
+    var n = sinTildes(t);
+    if (!n.trim()) return null;
+    var exacta = formatoOpcion(t);
+    if (exacta) return exacta;
+    if (n.indexOf('vivo') >= 0 || n.indexOf('live') >= 0) return 'Transmisión en vivo';
+    if (n.indexOf('historia') >= 0 || n.indexOf('stor') >= 0) {
+      if (n.indexOf('encuesta') >= 0 || n.indexOf('sticker') >= 0) return 'Historia con encuesta';
+      if (n.indexOf('cuestionario') >= 0 || n.indexOf('quiz') >= 0 || n.indexOf('trivia') >= 0) return 'Historia con cuestionario (quiz)';
+      if (n.indexOf('caja') >= 0 || n.indexOf('pregunta') >= 0) return 'Historia con caja de preguntas';
+      if (n.indexOf('boton') >= 0 || n.indexOf('contacto') >= 0 || n.indexOf('enlace') >= 0 || n.indexOf('link') >= 0) return 'Historia con botón de contacto';
+      if (n.indexOf('paso a paso') >= 0) return 'Historia paso a paso';
+      return 'Historia informativa';
+    }
+    if (n.indexOf('reel') >= 0 || n.indexOf('video') >= 0) return 'Video reel';
+    if (n.indexOf('carrusel') >= 0 || n.indexOf('slides') >= 0) return 'Carrusel';
+    if (n.indexOf('infografia') >= 0 || n.indexOf('guia de dosis') >= 0) return 'Infografía';
+    if (n.indexOf('imagen') >= 0 || n.indexOf('grafica') >= 0 || n.indexOf('post') >= 0) return 'Imagen única';
+    return null;
+  }
+  var PUBLICO_CLAVES = [
+    ['Agricultores', ['agricultor', 'cultivador', 'productor', 'campesino', 'caficultor', 'floricultor']],
+    ['Agrónomos', ['agronomo']],
+    ['Aplicadores', ['aplicador', 'fumigador']],
+    ['Exportadores', ['exportador']],
+    ['Almacenes y distribuidores', ['almacen', 'distribuidor', 'tienda']],
+    ['Comercializadores', ['comercializador']],
+    ['Toda la comunidad', ['comunidad', 'todos', 'publico general']],
+  ];
+  // Texto guardado («Agricultores, Agrónomos» o el del Excel «Agricultores y Agrónomos») → { marcados (en el orden de la lista), otro }.
+  function publicoPartes(t) {
+    var marcados = {}, otros = [];
+    String(t || '').split(/\s*(?:,|;|\/|\+|\s+y\s+|\s+e\s+)\s*/i).forEach(function (tok) {
+      var n = sinTildes(tok).trim();
+      if (!n) return;
+      var hit = PUBLICO_CLAVES.filter(function (c) { return c[1].some(function (k) { return n.indexOf(k) >= 0; }); })[0];
+      if (hit) marcados[hit[0]] = true;
+      else if (otros.indexOf(tok.trim()) < 0) otros.push(tok.trim());
+    });
+    return { marcados: CAT.PUBLICOS.filter(function (o) { return marcados[o]; }), otro: otros.join(', ') };
+  }
+  function publicoTexto(marcados, otro) {
+    var orden = CAT.PUBLICOS.filter(function (o) { return (marcados || []).indexOf(o) >= 0; });
+    var o = String(otro || '').replace(/\s+/g, ' ').trim();
+    return orden.concat(o ? [o] : []).join(', ');
+  }
+  // Mismo contenido aunque esté escrito distinto («Agricultores y Agrónomos» = «Agricultores, Agrónomos»).
+  function publicoNormal(t) { var p = publicoPartes(t); return publicoTexto(p.marcados, p.otro); }
 
   // El copy se escribe como en el Excel: **negrita** y *cursiva*. En pantalla se ven así; al copiarlo para Instagram/Facebook
   // (que no los interpretan) se quitan los asteriscos.
@@ -403,7 +472,10 @@ var PARRILLAS = (function () {
       var fIso = iso(d);
       piezas.push({
         fecha: fIso, hora: p.hora || null, canal: p.canal, redes: p.redes.length ? p.redes : redesDefecto.slice(),
-        tema: p.tema, pilar: pilar || null, formato: p.formato, publico: p.publico, objetivo: p.objetivo, texto: p.texto,
+        // Formato y público se llevan a las listas del formulario; un formato que no se reconoce entra tal cual (queda como «Otro»).
+        tema: p.tema, pilar: pilar || null, formato: (formatoDe(p.formato) || p.formato).slice(0, LIMITES.formato),
+        publico: publicoNormal(p.publico).slice(0, LIMITES.publico), objetivo: p.objetivo, texto: p.texto,
+        _formatoTexto: p.formato,
         estado: p.estado, responsable: resp, link_publicacion: p.link || null,
         publicada_fecha: p.estado === 'publicada' ? (fIso < hoy ? fIso : hoy) : null,
         _fila: p.fila, _canalTexto: p.canalTexto, _estadoTexto: p.estadoTexto,
@@ -649,6 +721,7 @@ var PARRILLAS = (function () {
     mesTxt: mesTxt, mesSiguiente: mesSiguiente, finDeMes: finDeMes, fechaCorta: fechaCorta, diaCorto: diaCorto, lunesDe: lunesDe,
     rangoTxt: rangoTxt, semanasDelMes: semanasDelMes, copyHtml: copyHtml, copyPlano: copyPlano, estadoParrillaTxt: estadoParrillaTxt,
     empresaDe: empresaDe, leerExcel: leerExcel, sugerirMes: sugerirMes, armarFechas: armarFechas,
+    formatoOpcion: formatoOpcion, formatoDe: formatoDe, publicoPartes: publicoPartes, publicoTexto: publicoTexto, publicoNormal: publicoNormal,
     exportarExcel: exportarExcel, verPdf: verPdf, pdf: pdf,
   };
 })();
