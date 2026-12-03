@@ -1,7 +1,7 @@
 // PDF de una solicitud de evento (formato MC-ISO-FO01) para el módulo Eventos de Mercadeo: todas las especificaciones de la
 // solicitud (solicitante, evento, objetivos y público, requerimientos, presupuesto, archivos adjuntos), el estado y las
-// aprobaciones, el checklist de actividades con su avance y el detalle de cada una (notas y nombres de sus archivos; las notas solo
-// en pqrs: el puente no las entrega a Pedidos) y la vista previa de la evidencia de cada actividad,
+// aprobaciones, el checklist de actividades con su avance y el detalle de cada una (notas y nombres de sus archivos; también en
+// Pedidos, decisión del 2026-12-03) y la vista previa de la evidencia de cada actividad,
 // el registro de asistentes (todos los datos de la planilla, decisión del 2026-12-01) y el registro fotográfico del evento (fotos de
 // soporte que se agregan al cerrarlo, migración 0047).
 // COPIA en panel-pedidos (js/eventos-pdf.js, Solicitudes de Eventos muestra el mismo PDF): los ayudantes de texto, `reducirImagen`,
@@ -390,7 +390,7 @@ var EVENTO_PDF = (function () {
         head: [['Hecha', 'Actividad', 'Responsable', 'Fecha límite', 'Hecha por']],
         headStyles: { fillColor: AZUL, textColor: 255, fontSize: 8.5 },
         columnStyles: { 0: { cellWidth: 14, halign: 'center' }, 2: { cellWidth: 34 }, 3: { cellWidth: 24 }, 4: { cellWidth: 40 } },
-        // La celda «Actividad» lleva también el detalle: las notas (solo si quien arma el PDF las entrega; el puente no las da a Pedidos)
+        // La celda «Actividad» lleva también el detalle: las notas (las entregan `ver` en pqrs y, desde el 2026-12-03, el puente a Pedidos)
         // y los nombres de sus archivos de evidencia (`archivos` de cada fila; su vista previa va en «Evidencia de las actividades»).
         body: chk.map(function (a) {
           var det = L(a.descripcion), nota = L(a.notas).trim();

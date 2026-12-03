@@ -25,14 +25,15 @@
 //               en_revision); idempotente.
 //   pdf      -> lo que imprime el PDF del evento (js/panel/eventos-pdf.js) para que Pedidos arme el MISMO
 //               documento (copia en panel-pedidos: js/eventos-pdf.js): la fila del evento (lista blanca
-//               COLS_PDF), el checklist SIN notas (cada actividad con sus archivos de evidencia), los nombres de
+//               COLS_PDF), el checklist con sus notas (cada actividad con sus archivos de evidencia), los nombres de
 //               sus responsables, los adjuntos y las fotos, con URL firmada de lectura (10 min), y el Registro de
 //               asistentes (`asistentes`: todos los datos de la planilla, lista blanca COLS_ASISTENTES; su número
 //               también en `evento.asistentes_registrados`). Solo el evento de esa solicitud (id + origen_ref), en
 //               cualquier estado. Decisiones del 2026-12-01: el PDF completo, con checklist, evidencia de las
 //               actividades y fotos, y la lista de asistentes con cédula, teléfono y correo, lo ven en Pedidos el
 //               solicitante, a nombre de quién se hizo y los aprobadores (Pedidos la muestra también en el detalle
-//               de la solicitud y la descarga a Excel).
+//               de la solicitud y la descarga a Excel). Decisión del 2026-12-03: también las notas de cada actividad
+//               (antes eran solo de Mercadeo); salen en el PDF, no en la pantalla de Pedidos.
 //
 // Autenticación: header x-bridge-secret contra PEDIDOS_BRIDGE_SECRET (el mismo de
 // solicitud-mercadeo-pedidos). Desplegar con verify_jwt = false: lo que protege es el secreto.
@@ -654,8 +655,8 @@ async function pdf(admin: any, body: any) {
   if (!t.data) throw new Rechazo('El evento ya no está en el módulo de Eventos de Mercadeo', 404)
 
   const [chk, adj, fot, asi] = await Promise.all([
-    // Sin `notas`: son internas de Mercadeo (el PDF de pqrs tampoco las imprime).
-    admin.from('mercadeo_evento_checklist').select('id, descripcion, hecha, responsable_id, fecha_limite, hecha_por_nombre, hecha_en')
+    // Con `notas` (decisión del usuario, 2026-12-03): el PDF las imprime bajo cada actividad, igual que el de pqrs.
+    admin.from('mercadeo_evento_checklist').select('id, descripcion, notas, hecha, responsable_id, fecha_limite, hecha_por_nombre, hecha_en')
       .eq('evento_id', eventoId).order('id', { ascending: true }),
     admin.from('mercadeo_evento_adjuntos').select('storage_path, nombre_original, tamano_bytes, tipo_mime').eq('evento_id', eventoId).order('id', { ascending: true }),
     admin.from('mercadeo_evento_fotos').select('storage_path, nombre_original, subido_por_nombre, creado_en')
