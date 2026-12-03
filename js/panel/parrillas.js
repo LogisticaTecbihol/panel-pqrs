@@ -1311,8 +1311,9 @@
         if (ins.error) { fail('agregar la pieza', ins.error); return; }
         piezas.push(ins.data);
         piezas.sort(ordenPiezas);
+        var mNueva = ins.data.responsable ? await refrescarTareas(ins.data, null, true) : '';
         renderParrilla();
-        showToast('✅ Pieza agregada' + (ins.data.estado === 'idea' ? '' : ''));
+        showToast('✅ Pieza agregada' + mNueva, mNueva.indexOf('⚠') >= 0 ? '#e67e22' : '');
         // Queda abierta para adjuntar el arte o comentar.
         abrirPieza(ins.data.id);
         return;
@@ -1326,10 +1327,13 @@
       var res = await _sb.from('mercadeo_parrilla_piezas').update(cambios).eq('id', piezaId).select('*').maybeSingle();
       if (res.error) { fail('guardar la pieza', res.error); return; }
       if (!res.data) { showToast('No se guardó la pieza (¿sin permiso o ya no existe?)', '#e74c3c'); return; }
+      var antes = tareasPorPieza[res.data.id];
       piezas = piezas.map(function (z) { return z.id === res.data.id ? res.data : z; }).sort(ordenPiezas);
+      // El responsable y el estado mueven la tarea del Tablero en la BD (0053, 0056): se relee para mostrarla al día.
+      var m = 'responsable' in cambios || 'estado' in cambios ? await refrescarTareas(res.data, antes, 'responsable' in cambios) : '';
       MODAL.close('pieza-overlay');
       renderParrilla();
-      showToast('✅ Pieza guardada');
+      showToast('✅ Pieza guardada' + m, m.indexOf('⚠') >= 0 ? '#e67e22' : '');
     } finally {
       guardando = false;
       $('z-guardar').disabled = false;
@@ -1679,16 +1683,20 @@
     renderFichas();
   }
 
-  // ══════════════ Tarea de diseño en el Tablero (migración 0053) ══════════════
+  // ══════════════ Tarea de diseño en el Tablero (migraciones 0053 y 0056) ══════════════
+  // Estados de la pieza en los que poner responsable crea sola la tarea (0056); en Lista / Programada el diseño ya está hecho.
+  var EST_DISENO = ['idea', 'en_diseno', 'por_aprobar'];
   function tareaAbierta(t) { return !!t && t.estado !== 'cancelada' && t.estado !== 'rechazada'; }
   function pintarTarea(z) {
     var t = tareasPorPieza[z.id], ed = editable(), html;
     if (tareaAbierta(t)) {
       var resp = (t.responsables || []).map(nombreDe).join(', ');
+      var abierta = ['entregada', 'cancelada', 'rechazada'].indexOf(t.estado) < 0;
       html = '<div class="pr-tarea"><a class="pr-tarea-n" href="mercadeo.html?tarea=' + t.id + '">Tarea #' + t.id + '</a> ' +
         badge(CAT.TAREA_T[t.estado] || t.estado, CAT.TAREA_COLOR[t.estado] || '#718096') +
-        '<div class="ef-help">' + (resp ? 'Responsable: ' + esc(resp) : 'Sin responsable todavía (la asigna Laura en el Tablero)') +
+        '<div class="ef-help">' + (resp ? 'Responsable: ' + esc(resp) : 'Sin responsable todavía: elige el responsable de la pieza (o lo asigna Laura en el Tablero)') +
         (t.fecha_limite ? ' · Fecha límite: ' + esc(fmtDateOnly(t.fecha_limite)) : '') + '</div>' +
+        (abierta && ed ? '<div class="ef-help">El responsable de la pieza va a la tarea: si lo cambias aquí, también cambia allá (quien Laura agregue en el Tablero se conserva).</div>' : '') +
         '<div class="ef-help">Al publicar la pieza, la tarea pasa sola a «Entregada / Publicada»; si la descartas o la eliminas, se cancela.</div>' +
         '<a class="btn-ver" href="mercadeo.html?tarea=' + t.id + '" style="margin-top:6px">Abrir en el Tablero</a></div>';
     } else {
@@ -1697,10 +1705,26 @@
         html = previa + '<button class="btn-primary sm" data-act="tarea-crear" id="z-tarea-crear">🗂️ Crear tarea de diseño en el Tablero</button>' +
           '<div class="ef-help">Nace en «Recibido» con un brief armado con lo guardado de la pieza (tema, formato, público, objetivo, copy, productos clave…); ' +
           'fecha límite: el día antes de publicar' + (actividad && actividad.en_calendario ? '; clase «Calendario aprobado» porque la parrilla está en el calendario maestro' : '') +
-          '. El responsable lo asigna Laura.</div>';
+          '. Queda a nombre del responsable de la pieza' + (z.responsable ? ' (' + esc(nombreDe(z.responsable)) + ')' : '') + '.' +
+          (EST_DISENO.indexOf(z.estado) >= 0 && !z.responsable ? ' Al elegir el responsable y guardar, la tarea se crea sola.' : '') + '</div>';
       } else html = previa + '<div class="mk-sin">Sin tarea en el Tablero.</div>';
     }
     $('z-tarea').innerHTML = html;
+  }
+  // Tras guardar una pieza: relee las tareas de la parrilla y arma el texto del aviso cuando cambió el responsable.
+  async function refrescarTareas(z, antes, cambioResp) {
+    await cargarExtras(actual.id);
+    if (!cambioResp || !z.responsable) return '';
+    var t = tareasPorPieza[z.id], quien = nombreDe(z.responsable);
+    if (tareaAbierta(t) && ['entregada'].indexOf(t.estado) < 0) {
+      return tareaAbierta(antes) && antes.id === t.id ? ' · 🗂️ la tarea #' + t.id + ' del Tablero quedó a nombre de ' + quien
+        : ' · 🗂️ tarea #' + t.id + ' creada en el Tablero a nombre de ' + quien;
+    }
+    // La BD nunca bloquea la pieza: si la tarea no se pudo crear, se avisa aquí.
+    if (!tareaAbierta(t) && EST_DISENO.indexOf(z.estado) >= 0 && actual.estado !== 'cerrada' && !extrasError) {
+      return ' · ⚠ no se pudo crear su tarea en el Tablero: usa «Crear tarea de diseño»';
+    }
+    return '';
   }
   function hayCambiosPieza() {
     if (!piezaOrig) return false;

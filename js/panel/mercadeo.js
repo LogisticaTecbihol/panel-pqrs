@@ -655,6 +655,7 @@
         '<button type="button" class="btn-secondary btn-pdf" data-act="evento-pdf" data-id="' + esc(t.evento_id) + '" style="margin-left:6px" title="Todas las especificaciones de la solicitud del evento, su estado y el checklist">📄 Ver PDF del evento</button></div>'
       : t && t.parrilla_pieza_id
         ? '<div class="mk-flag" style="background:#f3e8ff;color:#6b21a8">🗓️ Tarea creada desde una <a href="parrillas.html?pieza=' + encodeURIComponent(t.parrilla_pieza_id) + '" style="font-weight:700">pieza de la parrilla de contenido</a>. ' +
+          'El responsable de la pieza queda como responsable de esta tarea: si lo cambian en la parrilla, cambia aquí (lo que se cambie aquí no cambia la pieza). ' +
           'Cuando la pieza se marca como Publicada, esta tarea pasa sola a Entregada; si la pieza se descarta o se elimina, se cancela.</div>'
         : '';
     var esPed = !!(t && t.origen === 'panel_pedidos');

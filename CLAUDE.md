@@ -338,6 +338,8 @@ La regla es de la BD; la interfaz solo la refleja.
   crea con responsables; Admin → 42501; Diana aprueba un evento y la tarea nace con Laura; sin sesión asigna; el RPC responde a Diana (`yo = false`) y a Laura (`yo = true`), vacío para SST sin el módulo y rechaza a `anon`. La interfaz con un
   arnés de navegador y un Supabase simulado (Diana con casillas deshabilitadas y sin `responsables` en el UPDATE, Laura asignando, RPC caído). **No probado con las sesiones reales de Laura ni de Diana.**
 - Aplicar la migración ANTES de publicar el frontend: con la regla activa y el frontend viejo, quien no es Laura ve las casillas habilitadas y recibe el error al guardar.
+- **Excepción: piezas de parrilla (migración 0056)**: quien pone el responsable de una pieza en Parrillas asigna también su tarea de diseño (GUC `mercadeo.asignando_desde_parrilla`,
+  que solo fijan `mercadeo_parrilla_sync_responsable` y `mercadeo_parrilla_crear_tarea`). Ver «Parrillas · tarea del Tablero por responsable». En el Tablero la regla sigue igual.
 
 ### Color por responsable e Indicadores
 
@@ -831,7 +833,7 @@ Pedida por el usuario el mismo día. Cuatro piezas:
 - **Tarea de diseño en el Tablero desde una pieza**: botón «🗂️ Crear tarea de diseño en el Tablero» en el modal de la pieza → RPC
   `mercadeo_parrilla_crear_tarea(pieza)` (**SECURITY INVOKER**: la RLS del Tablero decide quién; usa `mercadeo_parrilla_empresa_txt` porque
   `mercadeo_empresa_nombre` no la puede ejecutar `authenticated`). La tarea nace en «Recibido», tipo Redes, clase Mejora (Calendario aprobado si la parrilla está en
-  el calendario maestro: la regla del Tablero lo calcula por `actividad_id`), **sin responsables** (la asigna Laura, 0045), fecha límite = día antes de publicar y brief
+  el calendario maestro: la regla del Tablero lo calcula por `actividad_id`), con el responsable de la pieza (desde 0056; antes nacía **sin responsables** y la asignaba Laura), fecha límite = día antes de publicar y brief
   de `mercadeo_parrilla_brief()` (se arma al crear; no se reescribe si la pieza cambia). `mercadeo_tareas.parrilla_pieza_id` (solo lo fija la RPC con el GUC
   `mercadeo.creando_tarea_parrilla`; índice único parcial: una tarea abierta por pieza). **Sincronización** (nunca bloquea la pieza; WARNING si falla): pieza
   Publicada → tarea abierta a Entregada; Descartada o eliminada → tarea abierta Cancelada (al eliminar es un BEFORE DELETE porque el ON DELETE SET NULL corre antes que
@@ -893,6 +895,29 @@ Pedido del usuario: opción «Polinizando» en Empresa del formulario de nueva p
 - Probado en SQL en una transacción revertida (Diana crea la parrilla, una ficha, el producto clave, una pieza y su tarea —empresas, título y brief con «Polinizando»—; aprobada
   sin actividad en el calendario; misma empresa y mes rechazada; `OTROS` sigue rechazada; Evelyn no crea; Eventos sin cambios; permisos de las funciones intactos) y la interfaz con el
   arnés y el Supabase simulado (formulario, filtro, crear parrilla, pieza y tarea, Excel con «Polinizando», Tablero: chip, filtro y casilla marcada). **No probado con una sesión real.**
+
+### Parrillas · tarea del Tablero por responsable (migración 0056, aplicada el 2026-12-03)
+
+Pedido del usuario: «en el tablero de tareas deberían reflejarse por responsable las piezas de las parrillas que le fueron asignadas». Opción elegida: **tarea real
+automática** (cuenta en Indicadores y se mueve en el Tablero), aceptando la excepción a la regla 0045 («solo Laura asigna»).
+- **BD**: trigger `trg_tarea_responsable` (AFTER INSERT OR UPDATE OF responsable en `mercadeo_parrilla_piezas`, función `mercadeo_parrilla_piezas_responsable`, SECURITY DEFINER) →
+  `mercadeo_parrilla_sync_responsable(pieza, anterior)` (sin EXECUTE para `authenticated`/`anon`): si la pieza tiene tarea abierta (Recibido … En validación), en la tarea se quita
+  al responsable anterior y se agrega el nuevo (quien Laura haya agregado en el Tablero se conserva; quitar el responsable de la pieza solo quita a esa persona); si no tiene, y la
+  pieza tiene responsable, está en Idea / En diseño / Por aprobar y la parrilla no está cerrada, **nace la tarea de diseño** (los mismos datos del botón de 0053) asignada a esa
+  persona. Lista / Programada (diseño hecho), Publicada y Descartada no crean tarea. **Nunca bloquea la pieza**: si la tarea falla, WARNING. Una sola dirección: cambiar los
+  responsables en el Tablero no cambia la pieza. El botón «Crear tarea de diseño» (`mercadeo_parrilla_crear_tarea`) también la crea con el responsable de la pieza.
+  `mercadeo_tareas_asignacion` (0045) deja pasar el cambio con el GUC `mercadeo.asignando_desde_parrilla` (el navegador no lo puede fijar); el cambio queda en la bitácora de la
+  tarea como `asignacion` a nombre de quien editó la pieza. La sincronización de estado de 0053 no cambia (Publicada → Entregada; Descartada o eliminada → Cancelada).
+- **Relleno al aplicarla**: la única pieza con responsable (RESO, enero 2027, «DIAGNÓSTICO RESO #1», de Laura) recibió la tarea **#137**.
+- **Interfaz** (`parrillas.js`: `pintarTarea`, `refrescarTareas`, `EST_DISENO`): al guardar una pieza cuyo responsable cambió se releen sus tareas y el aviso dice «tarea #N creada en
+  el Tablero a nombre de …» o «la tarea #N quedó a nombre de …»; si la tarea debía nacer y no aparece, aviso naranja «no se pudo crear su tarea: usa Crear tarea de diseño».
+  Ayudas bajo «Responsable» y en la sección de la tarea. En el Tablero (`mercadeo.js`) el recuadro de la tarea de parrilla explica la sincronización; las tareas salen en el grupo
+  de su responsable (agrupación existente, sin cambios).
+- Probado en SQL en una transacción revertida (alta con responsable, cambio de persona conservando a quien agregó Laura, quitar responsable, Diana asignando directo en el Tablero
+  → 42501 y el GUC no queda encendido, pieza Lista sin tarea y el botón con el responsable, botón sin responsable y luego poner uno, Publicada + cambio a la vez, Descartada, Admin,
+  Evelyn bloqueada, sync sin permiso para `authenticated`, bitácora) y una prueba de humo revertida en producción tras aplicarla (sin advertencias nuevas del asesor de seguridad);
+  la interfaz con el arnés y el Supabase simulado (crear con responsable, cambiar, pieza nueva, falla de la tarea, botón, pieza Lista, Tablero agrupado y detalle, Lector).
+  **No probado con una sesión real.**
 
 ## Encuestas > pestaña Indicadores
 
