@@ -58,8 +58,10 @@
   var CLASE_RANK = { calendario: 1, soporte_ventas: 2, mejora: 3, exploratorio: 4 };
   var AVAL = { comite: 'Comité de Mercadeo', gerencia_general: 'Gerencia General' };
   var SIGLAS = EMPRESAS.map(function (e) { return e.sigla; });
-  // Las tareas que nacen de un evento pueden ser de empresas adicionales (Chía Abagó, Tecbihol, Otros; migración 0032).
-  var TODAS = SIGLAS.concat(EMPRESAS_EXTRA.map(function (x) { return x.sigla; }));
+  // Las tareas que nacen de un evento pueden ser de empresas adicionales (Chía Abagó, Tecbihol, Otros; migración 0032) y las de
+  // una pieza de parrilla, también de Polinizando (EMPRESAS_PARRILLAS, migración 0055).
+  var EXTRA = EMPRESAS_EXTRA.concat(EMPRESAS_PARRILLAS);
+  var TODAS = SIGLAS.concat(EXTRA.map(function (x) { return x.sigla; }));
   var MAX_ARCHIVO = 25 * 1024 * 1024;
   // Solicitudes de evento que Mercadeo aún no aprueba (estados de mercadeo_eventos; etiquetas en EVENTO_PDF.ESTADO_T).
   var EV_PEND = ['radicada', 'en_revision'];
@@ -160,7 +162,7 @@
   function rellenarFiltros() {
     var fe = $('f-empresa'), vE = fe.value;
     fe.innerHTML = '<option value="">Todas</option>' + optsHtml(SIGLAS.map(function (s) { return [s, s]; })
-      .concat(EMPRESAS_EXTRA.map(function (x) { return [x.sigla, x.nombre]; })), vE);
+      .concat(EXTRA.map(function (x) { return [x.sigla, x.nombre]; })), vE);
     var fr = $('f-resp'), vR = fr.value;
     fr.innerHTML = '<option value="">Todos</option><option value="mias">Mis tareas</option><option value="sin">Sin asignar</option>' +
       optsHtml(equipo.filter(function (u) { return u.activo; }).map(function (u) { return [u.id, u.nombre]; }), vR);

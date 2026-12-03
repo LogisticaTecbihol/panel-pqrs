@@ -26,10 +26,11 @@
   var CLASE_COLOR = { calendario: '#15803d', soporte_ventas: '#2563eb', mejora: '#a0aec0', exploratorio: '#b794f4' };
   var ORIGEN_T = { panel_pedidos: 'Desde Pedidos', panel_mercadeo: 'Creadas en Mercadeo' };
   var SIGLAS = EMPRESAS.map(function (e) { return e.sigla; });
-  // Tareas de eventos de empresas adicionales (Chía Abagó, Tecbihol, Otros; migración 0032).
-  var TODAS = SIGLAS.concat(EMPRESAS_EXTRA.map(function (x) { return x.sigla; }));
+  // Tareas de eventos de empresas adicionales (Chía Abagó, Tecbihol, Otros; migración 0032) y de piezas de parrilla (Polinizando, 0055).
+  var EXTRA = EMPRESAS_EXTRA.concat(EMPRESAS_PARRILLAS);
+  var TODAS = SIGLAS.concat(EXTRA.map(function (x) { return x.sigla; }));
   var EMPRESA_T = {};
-  EMPRESAS_EXTRA.forEach(function (x) { EMPRESA_T[x.sigla] = x.nombre; });
+  EXTRA.forEach(function (x) { EMPRESA_T[x.sigla] = x.nombre; });
   var MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   var VERDE = '#15803d', ROJO = '#e74c3c', GRIS = '#a0aec0';
 
@@ -150,7 +151,7 @@
   function rellenarFiltros() {
     var fe = $('f-empresa'), vE = fe.value;
     fe.innerHTML = '<option value="">Todas</option>' + optsHtml(SIGLAS.map(function (s) { return [s, s]; })
-      .concat(EMPRESAS_EXTRA.map(function (x) { return [x.sigla, x.nombre]; })), vE);
+      .concat(EXTRA.map(function (x) { return [x.sigla, x.nombre]; })), vE);
     var fr = $('f-resp'), vR = fr.value;
     fr.innerHTML = '<option value="">Todos</option><option value="sin">Sin asignar</option>' +
       optsHtml(equipo.map(function (u) { return [u.id, u.nombre + (u.activo ? '' : ' (inactivo)')]; }), vR);

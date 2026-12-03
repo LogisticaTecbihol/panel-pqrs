@@ -21,7 +21,7 @@ var PARRILLAS = (function () {
     REDES: [['instagram', 'Instagram', 'IG'], ['facebook', 'Facebook', 'FB'], ['tiktok', 'TikTok', 'TT'], ['linkedin', 'LinkedIn', 'IN'],
       ['youtube', 'YouTube', 'YT'], ['whatsapp', 'WhatsApp', 'WA']],
     // Empresas con parrilla: las 5 del holding + Chía Abagó y Tecbihol (CHECK de mercadeo_parrillas).
-    EMPRESAS: ['PARCELAR', 'GREEN', 'RESO', 'IASO', 'IAS', 'CHIA_ABAGO', 'TECBIHOL'],
+    EMPRESAS: ['PARCELAR', 'GREEN', 'RESO', 'IASO', 'IAS', 'CHIA_ABAGO', 'TECBIHOL', 'POLINIZANDO'],
     // Estados que exigen copy (igual que el trigger) y los que ya no cuentan como pendientes.
     CON_COPY: ['por_aprobar', 'lista', 'programada', 'publicada'],
     CERRADAS: ['publicada', 'descartada'],
@@ -375,6 +375,11 @@ var PARRILLAS = (function () {
     });
     return out;
   }
+  // Nombre legible: la razón social de las 5 del holding; el nombre de la lista de adicionales para las demás (Chía Abagó, Polinizando…).
+  function nombreEmp(s) {
+    var x = EMPRESAS_EXTRA.concat(EMPRESAS_PARRILLAS).filter(function (e) { return e.sigla === s; })[0];
+    return x ? x.nombre : nombreEmpresa(s);
+  }
   // Empresa a partir del título / marca / nombre del archivo.
   function empresaDe(t) {
     var n = ' ' + sinTildes(t).replace(/[^a-z0-9]+/g, ' ') + ' ';
@@ -382,6 +387,7 @@ var PARRILLAS = (function () {
     if (n.indexOf(' green ') >= 0) return 'GREEN';
     if (n.indexOf(' chia ') >= 0 || n.indexOf(' abago ') >= 0) return 'CHIA_ABAGO';
     if (n.indexOf(' tecbihol ') >= 0) return 'TECBIHOL';
+    if (n.indexOf(' polinizando ') >= 0) return 'POLINIZANDO';
     if (n.indexOf(' iaso ') >= 0 || n.indexOf('agropecuarios sostenibles') >= 0) return 'IASO';
     if (n.indexOf(' reso ') >= 0) return 'RESO';
     if (n.indexOf(' ias ') >= 0 || n.indexOf('agropecuarios de la sabana') >= 0) return 'IAS';
@@ -664,14 +670,14 @@ var PARRILLAS = (function () {
     var ws = wb.addWorksheet(nomHoja, { views: [{ state: 'frozen', ySplit: 9 }] });
     [15, 18, 28, 22, 24, 28, 28, 55, 50, 15, 18, 18, 30].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
     var blanco = { argb: 'FFFFFFFF' };
-    var titulo = 'PARRILLA DE CONTENIDO DIGITAL - ' + (par.marca || nombreEmpresa(par.empresa));
+    var titulo = 'PARRILLA DE CONTENIDO DIGITAL - ' + (par.marca || nombreEmp(par.empresa));
     ws.getCell('B2').value = titulo; ws.mergeCells('B2:M2');
     ws.getCell('B2').font = { bold: true, size: 14, color: { argb: AZUL } };
     ws.getCell('B3').value = (par.estrategia ? par.estrategia + ' | ' : '') + 'Mes: ' + cap(MESES[fecha(par.mes).getMonth()]) + ' ' + fecha(par.mes).getFullYear();
     ws.mergeCells('B3:M3');
     ws.getCell('B3').font = { italic: true, color: { argb: 'FF4A5568' } };
     var enc = [
-      ['B5', 'MARCA:', 'C5', par.marca || nombreEmpresa(par.empresa), 'C5:D5'], ['E5', 'SECCIÓN PERMANENTE:', 'F5', par.seccion_permanente, 'F5:H5'],
+      ['B5', 'MARCA:', 'C5', par.marca || nombreEmp(par.empresa), 'C5:D5'], ['E5', 'SECCIÓN PERMANENTE:', 'F5', par.seccion_permanente, 'F5:H5'],
       ['B6', 'AUDIENCIA:', 'C6', par.audiencia, 'C6:D6'], ['E6', 'PRODUCTOS CLAVE:', 'F6', par.productos_clave, 'F6:H6'],
       ['B7', 'REDES:', 'C7', (par.redes || []).map(function (r) { return etiqueta(CAT.REDES, r); }).join(', '), 'C7:D7'],
       ['E7', 'ESTADO:', 'F7', estadoParrillaTxt(par), 'F7:H7'],
@@ -737,7 +743,7 @@ var PARRILLAS = (function () {
     var nom = ('PRODUCTOS ' + etiquetaEmpresa(par.empresa) + ' - FICHA').replace(/[\[\]:*?\/\\]/g, '').slice(0, 31);
     var ws = wb.addWorksheet(nom);
     [4, 18, 25, 15, 32, 45, 35, 25].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
-    ws.getCell('B2').value = 'RESUMEN TÉCNICO DE PRODUCTOS — ' + (par.marca || nombreEmpresa(par.empresa));
+    ws.getCell('B2').value = 'RESUMEN TÉCNICO DE PRODUCTOS — ' + (par.marca || nombreEmp(par.empresa));
     ws.getCell('B2').font = { bold: true, size: 13, color: { argb: AZUL } };
     var tit = ['PRODUCTO', 'TIPO DE PRODUCTO', 'REGISTRO ICA', 'COMPOSICIÓN PRINCIPAL', 'MODO DE ACCIÓN / BENEFICIOS CLAVE', 'ROL EN LA SECCIÓN Y EFECTO SINÉRGICO', 'DOSIS'];
     tit.forEach(function (t, i) {
@@ -780,7 +786,7 @@ var PARRILLAS = (function () {
     if (typeof doc.autoTable !== 'function') throw new Error('El complemento de tablas del PDF aún no cargó. Intenta de nuevo.');
     var W = doc.internal.pageSize.getWidth(), M = 10;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(10, 37, 64);
-    doc.text(L('Parrilla de contenido digital - ' + (par.marca || nombreEmpresa(par.empresa))), M, 14);
+    doc.text(L('Parrilla de contenido digital - ' + (par.marca || nombreEmp(par.empresa))), M, 14);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(74, 85, 104);
     doc.text(L(etiquetaEmpresa(par.empresa) + ' - ' + mesTxt(par.mes) + ' - Estado: ' + estadoParrillaTxt(par)), M, 19.5);
     var info = [

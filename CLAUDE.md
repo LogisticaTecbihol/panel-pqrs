@@ -71,7 +71,8 @@ Panel interno del holding con dos áreas:
   etiquetas en el JS: una tilde en un CHECK ya causó un bug (migración 0008).
 - Empresas válidas (fijas, hardcodeadas en CHECK constraints y en el JS del
   panel, no una tabla catálogo): `PARCELAR`, `GREEN`, `RESO`, `IASO`, `IAS`. PQRS y Encuestas aceptan además
-  `CHIA_ABAGO` (migración 0046, ver «Chía Abagó en PQRS»); Mercadeo la trata como empresa adicional (0032).
+  `CHIA_ABAGO` (migración 0046, ver «Chía Abagó en PQRS»); Mercadeo la trata como empresa adicional (0032). `POLINIZANDO` existe solo en
+  Parrillas y en las tareas del Tablero que nacen de sus piezas (migración 0055, ver «Parrillas · empresa Polinizando»).
 
 ## Usuarios: editar rol y módulos (migración 0026)
 
@@ -701,7 +702,7 @@ columnas FECHA, CANAL / TIPO, PRODUCTO / TEMA, PILAR DE CONTENIDO, FORMATO, PÚB
 Es la Fase 1 que aprobó el usuario el 2026-12-02 con las recomendaciones propuestas; la Fase 2 (fichas, tarea al Tablero, calendario maestro e
 indicadores) está más abajo, en «Parrillas · Fase 2».
 
-- **Tablas**: `mercadeo_parrillas` (UNA por empresa y mes, `UNIQUE (empresa, mes)`, `mes` = día 1; empresas: las 5 + `CHIA_ABAGO` y `TECBIHOL`, sin `OTROS`;
+- **Tablas**: `mercadeo_parrillas` (UNA por empresa y mes, `UNIQUE (empresa, mes)`, `mes` = día 1; empresas: las 5 + `CHIA_ABAGO`, `TECBIHOL` y `POLINIZANDO` (0055), sin `OTROS`;
   encabezado, `redes` por defecto de las piezas nuevas y `pilares` = lista de pilares del mes, hasta 30), `mercadeo_parrilla_semanas` (tema por `lunes`;
   sin fila = sin tema), `mercadeo_parrilla_piezas` (fecha dentro del mes, `hora` opcional, `canal` feed|reel|historia|en_vivo|otro, `redes`
   instagram|facebook|tiktok|linkedin|youtube|whatsapp, `tema`, `pilar` de la lista de la parrilla, `formato`, `publico`, `objetivo`, `texto` = el copy,
@@ -821,6 +822,22 @@ Pedido del usuario: campo **Caption** en el formulario de la pieza, aparte del �
   arnés y el Supabase simulado (escribir con teclado y barra, viñeta que pone y quita, emojis, Ctrl+U, pegar HTML de Google Docs con `<img onerror>`/`<script>`/enlace y texto plano
   con asteriscos, guardar y reabrir sin reenvío, búsqueda, duplicar, 8.001 y 2.300 caracteres, Lector, exportar a Excel → importar como otra parrilla, PDF, Excel de agosto, celular).
   **No probado con una sesión real.**
+
+### Parrillas · empresa Polinizando (migración 0055, aplicada el 2026-12-02)
+
+Pedido del usuario: opción «Polinizando» en Empresa del formulario de nueva parrilla. Código `POLINIZANDO`, nombre «Polinizando». NO es del holding ni de Eventos:
+- **BD**: la aceptan `mercadeo_parrillas_empresa_check`, `mercadeo_productos_ficha_empresa_check` (sus fichas de producto) y `mercadeo_tareas_empresas_check` (la tarea de
+  diseño que nace de una pieza lleva `empresas = {POLINIZANDO}`; sin esto «Crear tarea de diseño» fallaría). `mercadeo_parrilla_empresa_txt` y `mercadeo_empresa_nombre` dan
+  «Polinizando» (título y brief de la tarea). `mercadeo_eventos_empresa_check` NO cambia: no hay eventos de Polinizando. Como no es del holding, su parrilla aprobada no entra al
+  calendario maestro del CRM (sus tareas cuentan como fuera de calendario), igual que Chía Abagó y Tecbihol.
+- **JS**: `EMPRESAS_PARRILLAS` en `supabase-client.js` (aparte de `EMPRESAS_EXTRA`, que usa el formulario de Eventos); `etiquetaEmpresa()` la conoce. Parrillas la tiene en
+  `CAT.EMPRESAS` (formulario, filtros, importar —reconoce «polinizando» en el título o el archivo—, fichas, indicadores); el Excel y el PDF usan `nombreEmp()` (nombre legible de
+  las adicionales, antes salía la sigla). El Tablero (`mercadeo.js`) y sus Indicadores (`indicadores.js`) la suman a su lista de empresas (`EXTRA`): chip, filtro y casilla
+  del formulario de la tarea. Chip `.sigla-POLINIZANDO` (ámbar). Se subió la versión de `supabase-client.js` y `panel.css` en todas las páginas.
+- Para agregar otra empresa «solo de parrillas»: los tres CHECK de arriba, las dos funciones de nombre y `EMPRESAS_PARRILLAS`.
+- Probado en SQL en una transacción revertida (Diana crea la parrilla, una ficha, el producto clave, una pieza y su tarea —empresas, título y brief con «Polinizando»—; aprobada
+  sin actividad en el calendario; misma empresa y mes rechazada; `OTROS` sigue rechazada; Evelyn no crea; Eventos sin cambios; permisos de las funciones intactos) y la interfaz con el
+  arnés y el Supabase simulado (formulario, filtro, crear parrilla, pieza y tarea, Excel con «Polinizando», Tablero: chip, filtro y casilla marcada). **No probado con una sesión real.**
 
 ## Encuestas > pestaña Indicadores
 

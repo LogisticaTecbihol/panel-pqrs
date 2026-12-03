@@ -72,9 +72,15 @@ var EMPRESAS_EXTRA = [
 // propio Google Form. Solo para las páginas de PQRS/Encuestas; Mercadeo sigue usando EMPRESAS (Chía Abagó es «adicional» allá).
 var EMPRESAS_PQRS = EMPRESAS.map(function (e) { return e.sigla; }).concat(['CHIA_ABAGO']);
 
+// Empresas que solo tienen PARRILLAS de contenido (migración 0055): no son del holding ni de Eventos (mercadeo_eventos no las
+// acepta), pero la tarea de diseño que nace de una pieza las lleva, así que el Tablero y sus Indicadores también las muestran.
+var EMPRESAS_PARRILLAS = [
+  { sigla: 'POLINIZANDO', nombre: 'Polinizando', etiqueta: 'POLINIZANDO' },
+];
+
 // Texto corto de una empresa para chips y filtros: la sigla del holding o la etiqueta de las adicionales.
 function etiquetaEmpresa(sigla) {
-  var e = EMPRESAS_EXTRA.filter(function (x) { return x.sigla === sigla; })[0];
+  var e = EMPRESAS_EXTRA.concat(EMPRESAS_PARRILLAS).filter(function (x) { return x.sigla === sigla; })[0];
   return e ? e.etiqueta : sigla;
 }
 
