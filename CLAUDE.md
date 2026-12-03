@@ -773,11 +773,24 @@ escrito en «Otro», no códigos).
   es de escritura. «Otro» marcado sin texto no se guarda.
 - **Pilares sugeridos**: botones «＋» en el encabezado con los del Excel (Educativo / Fisiología, Producto, Interacción, Confianza, Comercial B2B, Comunidad,
   Práctico / Cuidado, Sostenibilidad / Calidad, Guía de aplicación, Solución integrada); se ocultan los que ya están.
-- **Sección permanente por empresa** (pedido del usuario 2026-12-03; `CAT.SECCION_PERMANENTE` en `parrillas-lib.js`): al elegir la empresa en el formulario
-  de nueva parrilla (también con el ➕ de la cobertura) el campo se llena con la de esa empresa: PARCELAR «Rompiendo mitos», Chía Abagó «Producto de la semana»,
+- **Sección permanente por empresa** (pedido del usuario 2026-12-03; `CAT.SECCION_PERMANENTE` en `parrillas-lib.js`): al marcar la empresa en el formulario
+  de nueva parrilla (también con el ➕ de la cobertura) su campo se llena con la de esa empresa: PARCELAR «Rompiendo mitos», Chía Abagó «Producto de la semana»,
   IASO «Agrotip de la semana», RESO «Diagnóstico Reso», GREEN «El beneficio Green de la semana», IAS «Fisiología de la semana»; Tecbihol y Polinizando no tienen
-  (queda vacío). `seccionPorEmpresa()` solo reemplaza el campo vacío o una de esas secciones; lo escrito a mano no se toca. «Copiar el encabezado de la última»
-  trae la sección de esa parrilla y, si estaba vacía, pone la de la empresa. Editar el encabezado e importar desde Excel no cambian.
+  (queda vacío). Lo escrito a mano en el campo de una empresa se recuerda (`secPorEmp`) aunque se desmarque y se vuelva a marcar. «Copiar el encabezado de la
+  última» trae la sección de esa parrilla y, si estaba vacía, pone la de la empresa. Al Duplicar, `seccionPorEmpresa()` solo reemplaza el campo vacío o una de
+  esas secciones al cambiar de empresa. Editar el encabezado e importar desde Excel no cambian.
+- **Nueva parrilla para varias empresas y sin Marca** (pedido del usuario 2026-12-03, sin migración; `parrillas.js`: `pintarEmpresas`, `empresasCambiaron`,
+  `pintarSecciones`, `guardarEncabezado`; CSS `.pr-emp-*`, `.pr-secciones`): en «➕ Nueva parrilla» la empresa son casillas (`#p-empresas`) y se pueden marcar
+  varias: se crea UNA parrilla por empresa marcada, todas del mismo mes, en un solo `insert` (si una ya existe —la creó alguien más— no se crea ninguna y el
+  formulario sigue abierto). Las que ya tienen parrilla en el mes elegido salen deshabilitadas con «ya tiene» y cambiar de mes desmarca las que pasen a tenerla.
+  Con varias marcadas hay un campo de sección permanente por empresa; estrategia, audiencia, productos clave, redes y pilares se copian igual a todas (se ajustan
+  después en cada una). El botón dice «Crear N parrillas»; con una sola se abre la parrilla como antes y con varias se queda en la lista con el aviso. «Copiar el
+  encabezado de la última» solo aparece con UNA empresa marcada; sus productos clave solo entran en la parrilla de esa misma empresa (`copiarProductos` filtra).
+  Duplicar sigue siendo de una empresa (lista). **Marca** ya no se diligencia: no está en Nueva ni en Duplicar (ni la copia «Copiar el encabezado»), y al editar
+  solo aparece si la parrilla ya trae una (p. ej. importada del Excel), para corregirla o borrarla; el encabezado de la parrilla solo la muestra si existe. La
+  columna `marca` sigue en la BD (vacía por defecto); el Excel y el PDF usan el nombre de la empresa cuando no hay marca, y el importador la sigue leyendo.
+  Probado con el arnés y el Supabase simulado (3 empresas con sección editada, copiar encabezado + segunda empresa, una sola, sin empresa, cambio de mes, choque
+  23505 sin crear ninguna, editar con y sin marca, duplicar, celular). **No probado con una sesión real.**
 - **Importar**: el formato del Excel se lleva a la opción por palabras clave (`formatoDe`; la vista previa muestra «Video reel ← «Video REEL Educativo…»»; lo que no
   se reconoce entra tal cual = «Otro») y público y audiencia se normalizan. Con el Excel de agosto, los 15 formatos caen en la lista. El detalle «(3 slides)» o
   «Educativo y Dinámico» ya no va en el formato.

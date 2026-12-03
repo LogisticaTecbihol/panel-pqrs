@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mercadeo — Parrillas de contenido</title>
-<link rel="stylesheet" href="../css/panel.css?v=20261203f">
+<link rel="stylesheet" href="../css/panel.css?v=20261203g">
 </head>
 <body data-modulo="mercadeo" class="pr-page">
   <div class="header">
@@ -170,16 +170,22 @@
         <button class="btn-close" data-act="cerrar-modal" data-id="parrilla-overlay" aria-label="Cerrar">✕</button></div>
       <div class="mbody">
         <div class="form-grid cols2">
-          <div><label class="ef-label" for="p-empresa">Empresa *</label><select class="ef" id="p-empresa"></select></div>
+          <div id="p-empresa-box"><label class="ef-label" for="p-empresa">Empresa *</label><select class="ef" id="p-empresa"></select></div>
           <div><label class="ef-label" for="p-mes">Mes *</label><input class="ef" id="p-mes" type="month">
             <div class="ef-help" id="p-mes-help">Una parrilla por empresa y mes.</div></div>
+          <!-- Nueva parrilla: una o varias empresas (se crea una parrilla por empresa, todas del mismo mes). -->
+          <div id="p-empresas-box" style="grid-column:1/-1;display:none"><span class="ef-label" id="p-empresas-lbl">Empresas *</span>
+            <div class="mk-checks pr-emp-checks" id="p-empresas" role="group" aria-labelledby="p-empresas-lbl"></div>
+            <div class="ef-help" id="p-empresas-help"></div></div>
           <div id="p-copiar-box" style="grid-column:1/-1;display:none">
             <button type="button" class="btn-secondary pr-btn" data-act="copiar-anterior" id="p-copiar">⧉ Copiar el encabezado de la última parrilla</button>
             <span class="ef-help" id="p-copiar-help"></span></div>
-          <div><label class="ef-label" for="p-marca">Marca</label>
-            <input class="ef" id="p-marca" maxlength="150" autocomplete="off" placeholder="p. ej. PARCELAR DE COLOMBIA S.A.S."></div>
-          <div><label class="ef-label" for="p-seccion">Sección permanente</label>
+          <!-- Marca: ya no se diligencia; solo se muestra al editar una parrilla que la trae (p. ej. importada del Excel). -->
+          <div id="p-marca-box" style="display:none"><label class="ef-label" for="p-marca">Marca</label>
+            <input class="ef" id="p-marca" maxlength="150" autocomplete="off"></div>
+          <div id="p-seccion-box"><label class="ef-label" for="p-seccion">Sección permanente</label>
             <input class="ef" id="p-seccion" maxlength="300" autocomplete="off" placeholder="p. ej. Rompiendo Mitos del Agro"></div>
+          <div id="p-secciones" class="form-grid cols2 pr-secciones" style="grid-column:1/-1;display:none"></div>
           <div style="grid-column:1/-1"><label class="ef-label" for="p-estrategia">Estrategia del mes</label>
             <textarea class="ef" id="p-estrategia" rows="2" maxlength="1000" placeholder="p. ej. Estrategia digital con la sección … | 3 publicaciones por semana + historias"></textarea></div>
           <div style="grid-column:1/-1"><span class="ef-label">Audiencia</span>
@@ -439,6 +445,6 @@
   <script src="../js/panel/parrillas-lib.js?v=20261203b"></script>
   <script src="../js/panel/auth.js?v=20261123"></script>
   <script src="../js/shared/solo-lectura.js?v=20261203f"></script>
-  <script src="../js/panel/parrillas.js?v=20261203f"></script>
+  <script src="../js/panel/parrillas.js?v=20261203g"></script>
 </body>
 </html>

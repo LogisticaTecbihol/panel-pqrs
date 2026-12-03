@@ -701,6 +701,13 @@ button.pr-cob-chip.falta:hover { background: #fde2e2; }
 .pr-cob-ley { display: flex; gap: 6px; flex-wrap: wrap; }
 .pr-cob-ley .pr-cob-chip { font-size: 0.68rem; padding: 2px 8px; font-weight: 600; }
 span.pr-cob-chip { cursor: default; }
+/* Nueva parrilla: casillas de empresa (una parrilla por empresa marcada) y la sección permanente de cada una. */
+.pr-emp-checks { gap: 8px 16px; }
+.pr-emp-op small { font-size: 0.7rem; color: #718096; margin-left: 2px; }
+.pr-emp-op.ya { cursor: not-allowed; }
+.pr-emp-op.ya .sigla-badge { opacity: 0.45; }
+.form-grid.pr-secciones { margin-bottom: 0; }
+.pr-secciones .ef-label .sigla-badge { font-size: 0.66rem; vertical-align: 1px; }
 .pr-avance { display: flex; align-items: center; gap: 8px; min-width: 150px; }
 .pr-avance-bar { flex: 1; height: 8px; background: #edf2f7; border-radius: 4px; overflow: hidden; min-width: 60px; }
 .pr-avance-bar i { display: block; height: 100%; background: #27ae60; }

@@ -30,6 +30,7 @@
   var fichas = [], fichaById = {}, ppTodas = [], fichasError = '';
   var productos = [], tareasPorPieza = {}, actividad = null, extrasError = '';
   var listaVista = 'parrillas', fichaEditId = null, rolPpId = null, encCopiarDe = null;
+  var secPorEmp = {};   // nueva parrilla: sección permanente escrita por empresa (las demás, la de CAT.SECCION_PERMANENTE)
   var recargaTimer = null;
   // Calendario de todas las parrillas (pestaña «Calendario» de la lista): por mes o por semana.
   var calMes = null, calLunes = null, calModo = 'mes', semanasTodas = [], semanasError = '';
@@ -343,15 +344,15 @@
     var usados = {};
     piezas.forEach(function (z) { if (z.pilar && z.estado !== 'descartada') usados[z.pilar] = (usados[z.pilar] || 0) + 1; });
     var pilares = (a.pilares || []).map(function (x) { return '<span class="pr-pilar">' + esc(x) + (usados[x] ? ' <b>' + usados[x] + '</b>' : '') + '</span>'; }).join(' ');
-    var vacio = !a.marca && !a.estrategia && !a.seccion_permanente && !a.audiencia && !a.productos_clave && !(a.pilares || []).length;
+    var vacio = !a.estrategia && !a.seccion_permanente && !a.audiencia && !a.productos_clave && !(a.pilares || []).length;
     var aprob = '';
     if (a.aprobada_por_nombre) aprob += '✔ Aprobada por <strong>' + esc(a.aprobada_por_nombre) + '</strong> el ' + esc(fmtDateTime(a.aprobada_en));
     if (a.cerrada_por_nombre) aprob += (aprob ? ' · ' : '') + '🔒 Cerrada por <strong>' + esc(a.cerrada_por_nombre) + '</strong> el ' + esc(fmtDateTime(a.cerrada_en));
     $('pr-encabezado').innerHTML =
       '<div class="card-head"><h3>Encabezado del mes</h3>' + (editable() ? '<button class="btn-secondary pr-btn" data-act="encabezado-editar">✏️ Editar encabezado</button>' : '') + '</div>' +
-      (vacio && editable() ? '<div class="pr-enc-vacio">Aún sin encabezado: agrega la marca, la estrategia, la sección permanente y los pilares de contenido del mes.</div>' : '') +
+      (vacio && editable() ? '<div class="pr-enc-vacio">Aún sin encabezado: agrega la estrategia, la sección permanente, la audiencia y los pilares de contenido del mes.</div>' : '') +
       '<div class="pr-enc-grid">' +
-        kv('Marca', esc(a.marca)) + kv('Sección permanente', esc(a.seccion_permanente)) +
+        (a.marca ? kv('Marca', esc(a.marca)) : '') + kv('Sección permanente', esc(a.seccion_permanente)) +
         kv('Audiencia', esc(a.audiencia)) + kv('Productos clave', esc(a.productos_clave)) +
         kv('Estrategia', esc(a.estrategia), true) +
         kv('Redes', redes) + kv('Pilares de contenido', pilares) +
@@ -676,14 +677,24 @@
     pintarPilares();
   }
 
+  // Modos: 'nuevo' (una o varias empresas con casillas: una parrilla por empresa), 'duplicar' (una empresa, lista) y 'editar'.
+  // La marca ya no se diligencia: solo aparece al editar una parrilla que la trae (p. ej. importada del Excel); el Excel y el
+  // PDF usan el nombre de la empresa cuando no hay marca.
   function abrirEncabezado(modo, base) {
     encModo = modo;
     encCopiarDe = modo === 'duplicar' && base ? base.id : null;
-    var nuevo = modo !== 'editar';
+    secPorEmp = {};
+    var nuevo = modo === 'nuevo';
     $('p-empresa').innerHTML = '<option value="">Elige la empresa…</option>' + CAT.EMPRESAS.map(function (s) { return '<option value="' + s + '">' + esc(etiquetaEmpresa(s)) + '</option>'; }).join('');
-    $('p-empresa').disabled = !nuevo;
-    $('p-mes').disabled = !nuevo;
-    $('p-mes-help').textContent = nuevo ? 'Una parrilla por empresa y mes.' : 'La empresa y el mes no se cambian (crea otra parrilla).';
+    $('p-empresa').disabled = modo === 'editar';
+    $('p-mes').disabled = modo === 'editar';
+    $('p-empresa-box').style.display = nuevo ? 'none' : '';
+    $('p-empresas-box').style.display = nuevo ? '' : 'none';
+    $('p-seccion-box').style.display = nuevo ? 'none' : '';
+    $('p-secciones').style.display = nuevo ? '' : 'none';
+    $('p-marca-box').style.display = modo === 'editar' && actual.marca ? '' : 'none';
+    $('p-guardar').textContent = 'Guardar';
+    $('p-mes-help').textContent = modo !== 'editar' ? 'Una parrilla por empresa y mes.' : 'La empresa y el mes no se cambian (crea otra parrilla).';
     if (modo === 'editar') {
       $('parrilla-titulo').textContent = '✏️ Encabezado de la parrilla';
       $('parrilla-meta').textContent = etiquetaEmpresa(actual.empresa) + ' · ' + P.mesTxt(actual.mes);
@@ -701,34 +712,75 @@
     } else {
       $('parrilla-titulo').textContent = '➕ Nueva parrilla';
       $('parrilla-meta').textContent = 'Se crea en borrador; luego agregas las piezas.';
-      $('p-empresa').value = base && base.empresa || '';
       $('p-mes').value = mesInput(base && base.mes || P.mesSiguiente(hoy.slice(0, 7) + '-01'));
       llenarEncabezado({});
-      seccionPorEmpresa();
+      pintarEmpresas(base && base.empresa ? [base.empresa] : []);
       $('parrilla-aud').textContent = '';
     }
     actualizarCopiar();
-    MODAL.open('parrilla-overlay', nuevo && !$('p-empresa').value ? 'p-empresa' : 'p-marca');
+    var foco = 'p-seccion';
+    if (nuevo) {
+      var marc = empresasMarcadas(), libre = document.querySelector('#p-empresas .p-emp:not(:disabled)');
+      foco = marc.length ? 'p-sec-' + marc[0] : libre ? libre.id : 'p-mes';
+    }
+    MODAL.open('parrilla-overlay', foco);
   }
 
-  // Sección permanente de la empresa elegida (CAT.SECCION_PERMANENTE). Solo reemplaza lo que no escribió la persona:
-  // el campo vacío o la sección de otra empresa que se puso sola. Lo escrito a mano no se toca.
+  // Sección permanente de la empresa elegida en la lista (duplicar; CAT.SECCION_PERMANENTE). Solo reemplaza lo que no
+  // escribió la persona: el campo vacío o la sección de otra empresa que se puso sola. Lo escrito a mano no se toca.
   function seccionPorEmpresa() {
-    if (encModo === 'editar') return;
+    if (encModo !== 'duplicar') return;
     var actualTxt = P.sinTildes($('p-seccion').value.trim());
     var puesta = !actualTxt || Object.keys(CAT.SECCION_PERMANENTE).some(function (k) { return P.sinTildes(CAT.SECCION_PERMANENTE[k]) === actualTxt; });
     if (puesta) $('p-seccion').value = CAT.SECCION_PERMANENTE[$('p-empresa').value] || '';
   }
 
-  // «Copiar el encabezado de la última parrilla» (solo al crear): la anterior de la misma empresa.
+  // ── Nueva parrilla: varias empresas ──
+  // Casillas de empresa; la que ya tiene su parrilla en el mes elegido queda deshabilitada («ya tiene»).
+  function empresasMarcadas() { return marcados('p-emp'); }
+  function pintarEmpresas(marcar) {
+    var mes = /^\d{4}-\d{2}$/.test($('p-mes').value) ? $('p-mes').value + '-01' : '';
+    var sel = marcar || empresasMarcadas();
+    $('p-empresas').innerHTML = CAT.EMPRESAS.map(function (s) {
+      var ya = !!mes && parrillas.some(function (p) { return p.empresa === s && p.mes === mes; });
+      return '<label class="pr-emp-op' + (ya ? ' ya' : '') + '"' + (ya ? ' title="Ya tiene su parrilla de ' + esc(P.mesTxt(mes)) + '"' : '') + '>' +
+        '<input type="checkbox" class="p-emp" id="p-emp-' + s + '" value="' + s + '"' + (!ya && sel.indexOf(s) >= 0 ? ' checked' : '') + (ya ? ' disabled' : '') + '> ' +
+        '<span class="sigla-badge sigla-' + s + '">' + esc(etiquetaEmpresa(s)) + '</span>' + (ya ? '<small>ya tiene</small>' : '') + '</label>';
+    }).join('');
+    empresasCambiaron();
+  }
+  // Tras marcar/desmarcar o cambiar de mes: secciones, ayuda, texto del botón y «Copiar el encabezado».
+  function empresasCambiaron() {
+    var emps = empresasMarcadas(), n = emps.length;
+    var mes = /^\d{4}-\d{2}$/.test($('p-mes').value) ? ' de ' + P.mesTxt($('p-mes').value + '-01') : '';
+    pintarSecciones(emps);
+    $('p-empresas-help').textContent = n > 1
+      ? 'Se crearán ' + n + ' parrillas' + mes + ', una por empresa. Cada una lleva la sección permanente de su empresa; lo demás del encabezado se copia igual a todas y luego se ajusta en cada una.'
+      : 'Puedes marcar varias: se crea una parrilla por empresa, todas del mismo mes.';
+    $('p-guardar').textContent = n > 1 ? 'Crear ' + n + ' parrillas' : 'Guardar';
+    actualizarCopiar();
+  }
+  // Sección permanente de cada empresa marcada: la de CAT.SECCION_PERMANENTE, salvo que la persona la haya cambiado (secPorEmp).
+  function seccionDe(emp) { return Object.prototype.hasOwnProperty.call(secPorEmp, emp) ? secPorEmp[emp] : (CAT.SECCION_PERMANENTE[emp] || ''); }
+  function pintarSecciones(emps) {
+    $('p-secciones').innerHTML = !emps.length
+      ? '<div style="grid-column:1/-1"><span class="ef-label">Sección permanente</span><div class="ef-help">Marca la empresa para ver su sección permanente.</div></div>'
+      : emps.map(function (s) {
+        return '<div><label class="ef-label" for="p-sec-' + s + '">Sección permanente' + (emps.length > 1 ? ' · <span class="sigla-badge sigla-' + s + '">' + esc(etiquetaEmpresa(s)) + '</span>' : '') + '</label>' +
+          '<input class="ef p-sec" id="p-sec-' + s + '" data-emp="' + s + '" maxlength="300" autocomplete="off" value="' + esc(seccionDe(s)) + '" placeholder="p. ej. Rompiendo Mitos del Agro"></div>';
+      }).join('');
+  }
+
+  // «Copiar el encabezado de la última parrilla» (solo al crear y con UNA empresa marcada): la anterior de esa empresa.
   function actualizarCopiar() {
     var box = $('p-copiar-box');
-    if (encModo !== 'nuevo' || !$('p-empresa').value) { box.style.display = 'none'; return; }
-    var ant = anteriorDe($('p-empresa').value, $('p-mes').value ? $('p-mes').value + '-01' : null);
+    var emps = encModo === 'nuevo' ? empresasMarcadas() : [];
+    if (emps.length !== 1) { box.style.display = 'none'; return; }
+    var ant = anteriorDe(emps[0], /^\d{4}-\d{2}$/.test($('p-mes').value) ? $('p-mes').value + '-01' : null);
     box.style.display = ant ? '' : 'none';
     if (ant) {
       $('p-copiar').setAttribute('data-id', ant.id);
-      $('p-copiar-help').textContent = 'Trae marca, estrategia, sección, audiencia, productos, redes y pilares de ' + P.mesTxt(ant.mes) + '.';
+      $('p-copiar-help').textContent = 'Trae estrategia, sección, audiencia, productos, redes y pilares de ' + P.mesTxt(ant.mes) + '.';
     }
   }
 
@@ -761,10 +813,12 @@
   }
 
   function leerEncabezado() {
-    return {
-      marca: $('p-marca').value.trim(), estrategia: $('p-estrategia').value.trim(), seccion_permanente: $('p-seccion').value.trim(),
+    var d = {
+      estrategia: $('p-estrategia').value.trim(), seccion_permanente: $('p-seccion').value.trim(),
       audiencia: leerPublico('p-aud', 'p-audiencia-otro'), productos_clave: $('p-productos').value.trim(), redes: marcados('p-red'), pilares: encPilares.slice(),
     };
+    if ($('p-marca-box').style.display !== 'none') d.marca = $('p-marca').value.trim();   // solo al editar una parrilla que ya la trae
+    return d;
   }
 
   async function guardarEncabezado() {
@@ -794,23 +848,43 @@
         showToast('✅ Encabezado guardado');
         return;
       }
-      var empresa = $('p-empresa').value, mesV = $('p-mes').value;
-      if (!empresa) { showToast('Elige la empresa', '#e74c3c'); $('p-empresa').focus(); return; }
-      if (!/^\d{4}-\d{2}$/.test(mesV)) { showToast('Elige el mes', '#e74c3c'); $('p-mes').focus(); return; }
-      var mes = mesV + '-01';
-      var ya = parrillas.filter(function (p) { return p.empresa === empresa && p.mes === mes; })[0];
-      if (ya) { showToast('Ya existe la parrilla de ' + etiquetaEmpresa(empresa) + ' de ' + P.mesTxt(mes) + ': ábrela desde la lista', '#e74c3c'); return; }
-      var ins = await _sb.from('mercadeo_parrillas').insert(Object.assign({ empresa: empresa, mes: mes }, d)).select('*').single();
-      if (ins.error) {
-        if (ins.error.code === '23505') showToast('Ya existe la parrilla de ' + etiquetaEmpresa(empresa) + ' de ' + P.mesTxt(mes) + ' (la creó alguien más): recarga la lista', '#e74c3c');
-        else fail('crear la parrilla', ins.error);
+      // Nueva: una parrilla por empresa marcada (todas del mismo mes, en UN insert: si una falla no se crea ninguna). Duplicar: la de la lista.
+      var varias = encModo === 'nuevo';
+      var emps = varias ? empresasMarcadas() : ($('p-empresa').value ? [$('p-empresa').value] : []), mesV = $('p-mes').value;
+      if (!emps.length) {
+        showToast(varias ? 'Marca al menos una empresa' : 'Elige la empresa', '#e74c3c');
+        var primera = varias ? document.querySelector('#p-empresas .p-emp:not(:disabled)') : $('p-empresa');
+        if (primera) primera.focus();
         return;
       }
+      if (!/^\d{4}-\d{2}$/.test(mesV)) { showToast('Elige el mes', '#e74c3c'); $('p-mes').focus(); return; }
+      var mes = mesV + '-01';
+      var nombres = function (l) { return l.map(etiquetaEmpresa).join(', '); };
+      var ya = emps.filter(function (e) { return parrillas.some(function (p) { return p.empresa === e && p.mes === mes; }); });
+      if (ya.length) { showToast('Ya existe la parrilla de ' + nombres(ya) + ' de ' + P.mesTxt(mes) + ': ábrela desde la lista', '#e74c3c'); return; }
+      var filas = emps.map(function (e) {
+        return Object.assign({ empresa: e, mes: mes }, d, varias ? { seccion_permanente: seccionDe(e).trim() } : {});
+      });
+      var ins = await _sb.from('mercadeo_parrillas').insert(filas).select('*');
+      if (ins.error) {
+        if (ins.error.code === '23505') {
+          showToast(emps.length > 1 ? 'Alguna de esas empresas ya tiene su parrilla de ' + P.mesTxt(mes) + ' (la creó alguien más): no se creó ninguna; recarga la lista'
+            : 'Ya existe la parrilla de ' + etiquetaEmpresa(emps[0]) + ' de ' + P.mesTxt(mes) + ' (la creó alguien más): recarga la lista', '#e74c3c');
+        } else fail(emps.length > 1 ? 'crear las parrillas' : 'crear la parrilla', ins.error);
+        return;
+      }
+      var creadas = ins.data || [];
+      if (!creadas.length) { showToast('No se creó la parrilla (¿sin permiso?)', '#e74c3c'); return; }
       MODAL.close('parrilla-overlay');
-      if (encCopiarDe) await copiarProductos(encCopiarDe, ins.data);
-      showToast('✅ Parrilla creada');
+      // Los productos clave copiados solo entran en la parrilla de su misma empresa (copiarProductos filtra por empresa).
+      if (encCopiarDe) for (var ci = 0; ci < creadas.length; ci++) await copiarProductos(encCopiarDe, creadas[ci]);
       await cargarLista(false);
-      abrirParrilla(ins.data.id, true);
+      if (creadas.length === 1) {
+        showToast('✅ Parrilla creada');
+        abrirParrilla(creadas[0].id, true);
+      } else {
+        showToast('✅ ' + creadas.length + ' parrillas creadas de ' + P.mesTxt(mes) + ': ' + nombres(emps));
+      }
     } finally {
       guardando = false;
       $('p-guardar').disabled = false;
@@ -2086,7 +2160,12 @@
     'encabezado-editar': function () { abrirEncabezado('editar'); },
     'copiar-anterior': function (id) {
       var p = parrillas.filter(function (x) { return x.id === Number(id); })[0];
-      if (p) { llenarEncabezado(p); seccionPorEmpresa(); encCopiarDe = p.id; showToast('Encabezado de ' + P.mesTxt(p.mes) + ' copiado (también sus productos clave): ajústalo y guarda'); }
+      if (p) {
+        llenarEncabezado(p);
+        secPorEmp[p.empresa] = p.seccion_permanente || CAT.SECCION_PERMANENTE[p.empresa] || '';
+        pintarSecciones(empresasMarcadas());
+        encCopiarDe = p.id;
+        showToast('Encabezado de ' + P.mesTxt(p.mes) + ' copiado (también sus productos clave): ajústalo y guarda'); }
     },
     'pilar-agregar': agregarPilar,
     'pilar-sugerido': function (nom) {
@@ -2160,7 +2239,9 @@
   ['z-f-canal', 'z-f-estado', 'z-f-resp'].forEach(function (id) { $(id).addEventListener('change', renderVista); });
   $('z-f-buscar').addEventListener('input', renderVista);
   $('p-empresa').addEventListener('change', function () { seccionPorEmpresa(); actualizarCopiar(); });
-  $('p-mes').addEventListener('change', actualizarCopiar);
+  $('p-mes').addEventListener('change', function () { if (encModo === 'nuevo') pintarEmpresas(); else actualizarCopiar(); });
+  $('p-empresas').addEventListener('change', function (e) { if (e.target.classList.contains('p-emp')) empresasCambiaron(); });
+  $('p-secciones').addEventListener('input', function (e) { if (e.target.classList.contains('p-sec')) secPorEmp[e.target.getAttribute('data-emp')] = e.target.value; });
   $('p-pilar-in').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); agregarPilar(); } });
   $('z-pilar').addEventListener('change', function () {
     var nuevo = this.value === '__nuevo';
