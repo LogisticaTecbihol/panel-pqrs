@@ -1,6 +1,7 @@
 // PDF de una solicitud de evento (formato MC-ISO-FO01) para el módulo Eventos de Mercadeo: todas las especificaciones de la
 // solicitud (solicitante, evento, objetivos y público, requerimientos, presupuesto, archivos adjuntos), el estado y las
-// aprobaciones, el checklist de actividades con su avance (sin las notas internas) y la vista previa de la evidencia de cada actividad,
+// aprobaciones, el checklist de actividades con su avance y el detalle de cada una (notas y nombres de sus archivos; las notas solo
+// en pqrs: el puente no las entrega a Pedidos) y la vista previa de la evidencia de cada actividad,
 // el registro de asistentes (todos los datos de la planilla, decisión del 2026-12-01) y el registro fotográfico del evento (fotos de
 // soporte que se agregan al cerrarlo, migración 0047).
 // COPIA en panel-pedidos (js/eventos-pdf.js, Solicitudes de Eventos muestra el mismo PDF): los ayudantes de texto, `reducirImagen`,
@@ -389,8 +390,14 @@ var EVENTO_PDF = (function () {
         head: [['Hecha', 'Actividad', 'Responsable', 'Fecha límite', 'Hecha por']],
         headStyles: { fillColor: AZUL, textColor: 255, fontSize: 8.5 },
         columnStyles: { 0: { cellWidth: 14, halign: 'center' }, 2: { cellWidth: 34 }, 3: { cellWidth: 24 }, 4: { cellWidth: 40 } },
+        // La celda «Actividad» lleva también el detalle: las notas (solo si quien arma el PDF las entrega; el puente no las da a Pedidos)
+        // y los nombres de sus archivos de evidencia (`archivos` de cada fila; su vista previa va en «Evidencia de las actividades»).
         body: chk.map(function (a) {
-          return [a.hecha ? 'Sí' : 'No', L(a.descripcion), vacio(nombreDe(a.responsable_id)), vacio(fecha(a.fecha_limite)),
+          var det = L(a.descripcion), nota = L(a.notas).trim();
+          var arch = (a.archivos || []).map(function (f) { return L(f.nombre_original || 'archivo'); });
+          if (nota) det += '\n\nNotas: ' + nota;
+          if (arch.length) det += '\n' + (nota ? '' : '\n') + (arch.length === 1 ? 'Archivo: ' : 'Archivos (' + arch.length + '): ') + arch.join(', ');
+          return [a.hecha ? 'Sí' : 'No', det, vacio(nombreDe(a.responsable_id)), vacio(fecha(a.fecha_limite)),
             a.hecha ? L(a.hecha_por_nombre) + (a.hecha_en ? '\n' + fechaHora(a.hecha_en) : '') : '-'];
         }),
       });
@@ -579,12 +586,16 @@ var EVENTO_PDF = (function () {
         });
         Object.keys(grupos).forEach(function (k) { vistasAct.push({ actividad: 'Actividad eliminada', vistas: grupos[k] }); });
       }
+      // Cada actividad con los nombres de sus archivos (el mismo campo `archivos` que el puente entrega a Pedidos). Copia: las filas no se tocan.
+      var chkFilas = (rs[1].data || []).map(function (act) {
+        return Object.assign({}, act, { archivos: rs[5].error ? [] : (rs[5].data || []).filter(function (f) { return f.actividad_id === act.id; }) });
+      });
       var perfil = o.perfil || {};
       var doc = solicitud({
         e: e, cat: CAT,
         estado: ESTADO_T[e.estado] || e.estado,
         empresa: etiquetaEmpresa(e.empresa) + (e.empresa === 'OTROS' && e.empresa_otra ? ': ' + e.empresa_otra : ''),
-        checklist: rs[1].data, adjuntos: rs[2].data, vistasAdjuntos: vistas, vistasActividades: vistasAct, vistasActividadesError: vistasActError,
+        checklist: chkFilas, adjuntos: rs[2].data, vistasAdjuntos: vistas, vistasActividades: vistasAct, vistasActividadesError: vistasActError,
         equipo: equipo, fotos: fotos, fotosError: fotosError,
         asistentes: rs[6].error ? [] : rs[6].data, asistentesError: rs[6].error ? errMsg(rs[6].error) : '',
         generadoPor: perfil.nombre || perfil.email || '', ahora: new Date(),

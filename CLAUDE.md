@@ -424,7 +424,7 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
   evento En revisión / Aprobada / En preparación / Realizada y sella quién creó y quién/cuándo marcó «hecha»; la bitácora del evento registra el tipo `actividad`
   (agregada a mano, completada, reabierta, eliminada). La función puente `listar` entrega solo el AVANCE (`actividades_total` / `actividades_hechas`) para
   mostrárselo al solicitante en Pedidos. Las actividades con su responsable, fecha límite y quién la marcó salen SOLO por la acción `pdf` del puente (el PDF del evento en Pedidos,
-  decisión del 2026-12-01; ver «PDF de la solicitud»); las notas nunca salen de aquí.
+  decisión del 2026-12-01; ver «PDF de la solicitud»); las notas no salen de aquí (el puente no las entrega), pero sí van en el PDF que se genera en pqrs (2026-12-03).
   - **Lo pedido por el solicitante no se pierde** (nov-2026, sin migración; `eventos.js`: `sugerenciasChk`, `pedidoChkHtml`, `sembrarPedidoEnChecklist`): lo que el solicitante marcó
     en Pedidos (canales, materiales, logística y sus «Otros»; Pedidos no tiene otro campo de «actividades») ya no depende de acordarse de «Sugerir desde lo solicitado». (1) El paso 6
     abre con el panel **«Lo que pidió el solicitante»**: cada ítem con su situación en el checklist (Sin actividad / En el checklist / ✔ Hecha), «➕ Al checklist» por ítem y
@@ -542,7 +542,7 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
   catálogos `CAT` y `ESTADO_T`, que `eventos.js` usa): botón «📄 PDF» en cada fila de la lista de Eventos y «📄 Ver PDF» en el pie del modal, y en el **Tablero** el chip
   «📄 PDF» de cada tarjeta de tarea de evento y el botón «📄 Ver PDF del evento» en su detalle (`mercadeo.html` también carga jsPDF y `eventos-pdf.js`). Abre en una
   pestaña nueva (si el navegador la bloquea, se descarga) un PDF carta con TODAS las especificaciones guardadas del evento: estado y aprobaciones, las secciones 1–5 del
-  formato MC-ISO-FO01, archivos adjuntos, el checklist de actividades con su avance (sin las notas internas) y, en Realizada/Cerrada, el registro fotográfico (migración 0047). Refleja lo guardado, no lo que se esté editando en el
+  formato MC-ISO-FO01, archivos adjuntos, el checklist de actividades con su avance y el detalle de cada una (ver «Detalle de las actividades») y, en Realizada/Cerrada, el registro fotográfico (migración 0047). Refleja lo guardado, no lo que se esté editando en el
   formulario. jsPDF 2.5.2 + autotable 3.8.4 (CDN, como SST); solo caracteres Latin-1: `L()` limpia emojis y comillas tipográficas de lo que escriben las personas.
   - **Vista previa de los adjuntos** (dic-2026, sin migración; bloque `PDFJS` … `prepararAdjuntos` de `eventos-pdf.js`): bajo la lista de «Archivos adjuntos» (`mercadeo_evento_adjuntos`; no la
     evidencia de cada actividad ni las fotos, que tienen su sección) sale un facsímil de cada archivo, tres por fila, con su nombre y «tipo - páginas - tamaño»: la imagen reducida, o la
@@ -561,6 +561,12 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
     firmada de 10 min, sin la ruta interna; `archivos_error` en cada fila si la consulta o la firma fallan). Así la función `solicitud-evento` de Pedidos, que reenvía `checklist` tal cual,
     no se tocó ni se redesplegó. Si la consulta falla, la sección lo dice. Probado: el puente en Node con un Supabase simulado (archivos por actividad, sin rutas ni notas, solo del evento,
     consulta y firma caídas, solicitud ajena → 404) y los dos PDF con un arnés que reproduce EV-9 (el de Pedidos con su CSP real).
+  - **Detalle de las actividades** (pedido del usuario 2026-12-03, sin migración): en la tabla del checklist, la celda «Actividad» lleva debajo del texto las **notas** de la actividad
+    («Notas: …», el texto libre del paso 6) y los **nombres de sus archivos** de evidencia («Archivo: …» / «Archivos (N): …»; la vista previa sigue en «Evidencia de las actividades»).
+    `solicitud` los saca de cada fila (`notas`, `archivos`); en pqrs `ver` le pone `archivos` a una COPIA de cada fila (los de `mercadeo_evento_checklist_adjuntos`, el mismo campo que el
+    puente da a Pedidos; si esa consulta falla, sin nombres). **En Pedidos salen los nombres de los archivos pero NO las notas**: la acción `pdf` del puente sigue sin entregarlas y `solicitud`
+    las imprime solo si llegan (para mostrarlas allá habría que agregarlas al puente y redesplegarlo). `solicitud` se copió igual a Pedidos (`js/eventos-pdf.js`, `?v=20261203a`). Probado con un
+    arnés de navegador leyendo el PDF con pdf.js (notas con emoji y comillas, vacías y nulas, actividad con 1 y 2 archivos, sin archivos, consulta de archivos caída). No probado con datos reales.
   - **El mismo PDF en panel-pedidos** (dic-2026, sin migración): Solicitudes de Eventos (`solicitudes-eventos.html`) muestra este PDF al solicitante, a nombre de quién se hizo y a los aprobadores
     de una solicitud que ya llegó aquí (cualquier estado). Pedidos tiene una COPIA (`js/eventos-pdf.js` de ese repo) con los ayudantes de texto, `reducirImagen`, `solicitud`, `avisoPestana` y
     `nombreArchivo` copiados tal cual (comprobado: mismos bytes); solo cambia cómo llegan los datos. **Si cambias el PDF aquí, copia el cambio allá.** Los datos los da la acción `pdf` de
