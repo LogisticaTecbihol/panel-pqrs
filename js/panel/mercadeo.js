@@ -119,10 +119,11 @@
   async function cargar(primera) {
     try {
       var rs = await Promise.all([
-        fetchAll('mercadeo_tareas', '*', 'id'),
+        // Solo tareas y solicitudes por aprobar creadas desde FECHA_CORTE_PANEL (1-ene-2026; supabase-client.js).
+        fetchAll('mercadeo_tareas', '*', 'id', function (q) { return q.gte('creado_en', FECHA_CORTE_PANEL); }),
         fetchAll('mercadeo_actividades', 'id,nombre,en_calendario,estado', 'id'),
         _sb.rpc('list_equipo_mercadeo'),
-        fetchAll('mercadeo_eventos', EV_COLS, 'id', function (q) { return q.in('estado', EV_PEND); }),
+        fetchAll('mercadeo_eventos', EV_COLS, 'id', function (q) { return q.in('estado', EV_PEND).gte('creado_en', FECHA_CORTE_PANEL); }),
         _sb.rpc('mercadeo_quien_asigna'),
       ]);
       for (var i = 0; i < 3; i++) if (rs[i].error) throw rs[i].error;
@@ -148,6 +149,7 @@
     EQUIPO_COLOR.asignar(equipo);
     $('estado-carga').style.display = 'none';
     $('contenido').style.display = '';
+    $('kb-corte').textContent = 'Tareas creadas desde el ' + FECHA_CORTE_PANEL_TXT;
     rellenarFiltros();
     render();
     if (editId && tareaById[editId] && MODAL.isOpen('tarea-overlay')) cargarDetalle(editId);

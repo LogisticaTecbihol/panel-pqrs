@@ -57,7 +57,8 @@
 
       <div class="kb-toolbar">
         <div class="kb-ley" id="kb-leyenda" role="group" aria-label="Color de cada responsable; al hacer clic se filtra el tablero"></div>
-        <div class="kb-tools">
+        <div class="kb-tools" style="flex-wrap:wrap;justify-content:flex-end">
+          <span id="kb-corte" style="font-size:0.78rem;color:#718096"></span>
           <button type="button" class="kb-vista" id="kb-vista" data-act="vista-compacta" aria-pressed="false" title="Tarjetas más cortas (título, empresa, fecha y responsable) para ver más tareas por columna">☰ Vista compacta</button>
           <button class="btn-primary" data-act="tarea-nueva">➕ Nueva tarea</button>
         </div>
@@ -174,7 +175,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <script src="../js/shared/supabase-client.js?v=20261202e"></script>
+  <script src="../js/shared/supabase-client.js?v=20261203a"></script>
   <script src="../js/shared/modal.js?v=20261006"></script>
   <script src="../js/shared/equipo-color.js?v=20261019c"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
@@ -182,6 +183,6 @@
   <script src="../js/panel/eventos-pdf.js?v=20261203a"></script>
   <script src="../js/panel/auth.js?v=20261123"></script>
   <script src="../js/shared/solo-lectura.js?v=20261202b"></script>
-  <script src="../js/panel/mercadeo.js?v=20261203l"></script>
+  <script src="../js/panel/mercadeo.js?v=20261203m"></script>
 </body>
 </html>

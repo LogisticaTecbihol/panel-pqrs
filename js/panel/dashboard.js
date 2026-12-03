@@ -17,7 +17,8 @@
     // y leerla directo dejaba en blanco el nombre de los demás responsables.
     var [usuariosRes, pqrsRes] = await Promise.all([
       _sb.rpc('list_equipo_pqrs'),
-      _sb.from('pqrs').select('*').order('creado_en', { ascending: false }),
+      // Solo las PQRS creadas desde FECHA_CORTE_PANEL (1-ene-2026; supabase-client.js). Las anteriores no salen en la lista ni en los conteos.
+      _sb.from('pqrs').select('*').gte('creado_en', FECHA_CORTE_PANEL).order('creado_en', { ascending: false }),
     ]);
 
     if (pqrsRes.error) { showToast('Error al cargar PQRS: ' + pqrsRes.error.message, '#e74c3c'); return; }
@@ -104,7 +105,7 @@
       '<div class="sc total"><div class="num">' + _all.length + '</div><div class="lbl">Total</div></div>';
 
     var tbody = document.getElementById('tbody');
-    document.getElementById('count-tag').textContent = rows.length + ' de ' + _all.length;
+    document.getElementById('count-tag').textContent = rows.length + ' de ' + _all.length + ' · desde el ' + FECHA_CORTE_PANEL_TXT;
     document.getElementById('empty-msg').style.display = rows.length ? 'none' : '';
 
     tbody.innerHTML = rows.map(function (r) {

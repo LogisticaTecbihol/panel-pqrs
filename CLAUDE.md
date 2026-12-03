@@ -74,6 +74,23 @@ Panel interno del holding con dos áreas:
   `CHIA_ABAGO` (migración 0046, ver «Chía Abagó en PQRS»); Mercadeo la trata como empresa adicional (0032). `POLINIZANDO` existe solo en
   Parrillas y en las tareas del Tablero que nacen de sus piezas (migración 0055, ver «Parrillas · empresa Polinizando»).
 
+## Corte de fecha: Dashboard de PQRS y Tablero desde el 1-ene-2026 (sin migración, 2026-12-03)
+
+Pedido del usuario: el Dashboard de PQRS (`dashboard.html`) y el Tablero de Mercadeo (`mercadeo.html`) solo muestran los registros
+CREADOS (`creado_en`) desde el 1 de enero de 2026, medianoche de Colombia. La fecha vive en UN solo lugar: `FECHA_CORTE_PANEL`
+(`'2026-01-01T00:00:00-05:00'`) y `FECHA_CORTE_PANEL_TXT` en `supabase-client.js`; para moverla, cambiar esas dos constantes y subir la
+versión de `supabase-client.js` en todas las páginas.
+- **Es un filtro de la consulta** (`.gte('creado_en', FECHA_CORTE_PANEL)`), no de la BD ni de la RLS: lo anterior sigue en la base. En
+  `dashboard.js` aplica a la lista y a las tarjetas de conteo; en `mercadeo.js` a las tareas y a las solicitudes de evento de la columna
+  «Por aprobar». Las páginas lo dicen: «N de M · desde el 1 de enero de 2026» (Dashboard) y «Tareas creadas desde el 1 de enero de 2026»
+  (`#kb-corte`, barra del Tablero).
+- **No aplica** en el detalle de una PQRS (`detalle.html?id=` sigue abriendo una anterior por su enlace), ni en Encuestas, Indicadores,
+  CRM, Eventos ni Parrillas. Un enlace `mercadeo.html?tarea=<id>` a una tarea anterior no abre nada (no hay ninguna hoy).
+- Al aplicarlo: PQRS 29 de 44 visibles (las 15 ocultas, de sep–dic 2025, estaban todas Cerradas); Tablero sin cambios (la tarea más
+  antigua es del 15-oct-2026).
+- Probado con un arnés de navegador y un Supabase simulado (borde 31-dic-2025 23:59:59 y 1-ene-2026 00:00 de Colombia, conteos, tarea y
+  solicitud de evento de 2025 ocultas, escritorio y móvil). **No probado con una sesión real.**
+
 ## Usuarios: editar rol y módulos (migración 0026)
 
 `panel/usuarios.html` + `js/panel/usuarios.js` (solo admin). El botón **Editar** de cada fila abre un modal con
