@@ -692,7 +692,14 @@ textarea.ef { resize: vertical; min-height: 80px; }
 .pr-cob-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .pr-cob-chip { --c: #1a5276; border: 1px solid var(--c); color: var(--c); background: #fff; border-radius: 14px; padding: 3px 10px; font-size: 0.75rem; font-weight: 700; cursor: pointer; font-family: inherit; }
 .pr-cob-chip:hover { background: #f7fafc; }
-.pr-cob-chip.falta { --c: #a0aec0; border-style: dashed; color: #718096; }
+/* Verde = la empresa ya tiene parrilla ese mes (en cualquier estado, también borrador); rojo punteado = falta. */
+.pr-cob-chip.tiene { border-color: #38a169; background: #e6f6ec; color: #22543d; }
+button.pr-cob-chip.tiene:hover { background: #c6f0d4; }
+.pr-cob-chip.falta { border: 1px dashed #e08a8a; background: #fff5f5; color: #c53030; }
+button.pr-cob-chip.falta:hover { background: #fde2e2; }
+.pr-cob-punto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; box-shadow: 0 0 0 1px #fff; }
+.pr-cob-ley { display: flex; gap: 6px; flex-wrap: wrap; }
+.pr-cob-ley .pr-cob-chip { font-size: 0.68rem; padding: 2px 8px; font-weight: 600; }
 span.pr-cob-chip { cursor: default; }
 .pr-avance { display: flex; align-items: center; gap: 8px; min-width: 150px; }
 .pr-avance-bar { flex: 1; height: 8px; background: #edf2f7; border-radius: 4px; overflow: hidden; min-width: 60px; }

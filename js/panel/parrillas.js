@@ -172,12 +172,16 @@
     var meses = [hoy.slice(0, 7) + '-01'];
     meses.push(P.mesSiguiente(meses[0]));
     var empresas = CAT.EMPRESAS.filter(function (s, i) { return i < 5 || parrillas.some(function (p) { return p.empresa === s; }); });
-    $('pl-cobertura').innerHTML = '<div class="card-head"><h3>¿Qué empresas ya tienen su parrilla?</h3></div><div class="pr-cob">' + meses.map(function (mes, i) {
+    $('pl-cobertura').innerHTML = '<div class="card-head"><h3>¿Qué empresas ya tienen su parrilla?</h3>' +
+      '<span class="pr-cob-ley"><span class="pr-cob-chip tiene">✓ Con parrilla (cualquier estado)</span><span class="pr-cob-chip falta">Sin parrilla</span></span></div>' +
+      '<div class="pr-cob">' + meses.map(function (mes, i) {
       return '<div class="pr-cob-fila"><span class="pr-cob-mes">' + (i ? 'Próximo mes' : 'Este mes') + ' · <strong>' + esc(P.mesTxt(mes)) + '</strong></span><span class="pr-cob-chips">' +
         empresas.map(function (s) {
           var p = parrillas.filter(function (x) { return x.empresa === s && x.mes === mes; })[0];
           if (p) {
-            return '<button class="pr-cob-chip" data-act="parrilla-abrir" data-id="' + p.id + '" style="--c:' + CAT.ESTADO_P_COLOR[p.estado] + '" title="Abrir la parrilla">' +
+            // Verde = ya tiene parrilla (también en borrador); el punto lleva el color de su estado.
+            return '<button class="pr-cob-chip tiene" data-act="parrilla-abrir" data-id="' + p.id + '" title="Abrir la parrilla">' +
+              '<span class="pr-cob-punto" style="background:' + CAT.ESTADO_P_COLOR[p.estado] + '"></span>✓ ' +
               esc(etiquetaEmpresa(s)) + ' · ' + esc(CAT.ESTADO_P[p.estado]) + '</button>';
           }
           return puede

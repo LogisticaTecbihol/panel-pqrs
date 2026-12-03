@@ -721,7 +721,7 @@ indicadores) está más abajo, en «Parrillas · Fase 2».
   `comentario` (de la parrilla o de una pieza).
 - **RLS** (regla 0043): ve el módulo `mercadeo`; escribe `user_can_manage_mercadeo()` (Evelyn, Lector, solo consulta); anon nada. Realtime sobre
   `mercadeo_parrillas` y `mercadeo_parrilla_piezas`. `solo-lectura.js` tiene la lista blanca de `parrillas.html` (al agregar un botón de consulta, sumarlo ahí).
-- **Interfaz**: lista con «¿Qué empresas ya tienen su parrilla?» (mes actual y siguiente, con ➕ para crear la que falta), filtros, avance de publicadas y
+- **Interfaz**: lista con «¿Qué empresas ya tienen su parrilla?» (mes actual y siguiente, con ➕ para crear la que falta; en verde con ✓ la empresa que ya tiene parrilla en cualquier estado, borrador incluido, con un punto del color de su estado, y en rojo punteado la que no; leyenda en la cabecera), filtros, avance de publicadas y
   «⧉ Duplicar» (nueva parrilla con el mismo encabezado y pilares; las piezas no se copian). La parrilla abierta (`?parrilla=<id>`) muestra encabezado, KPIs,
   y tres vistas: **Por semanas** (tabla como el Excel, franja oscura por semana con su tema), **Calendario** del mes y **Historial**. El modal de la pieza tiene
   vista previa del copy (`**negrita**`, `*cursiva*`), «📋 Copiar texto» (sin asteriscos, para pegar en Instagram/Facebook), aviso de > 2.200 caracteres,
