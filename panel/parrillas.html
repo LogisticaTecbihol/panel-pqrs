@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mercadeo — Parrillas de contenido</title>
-<link rel="stylesheet" href="../css/panel.css?v=20261203d">
+<link rel="stylesheet" href="../css/panel.css?v=20261203e">
 </head>
 <body data-modulo="mercadeo" class="pr-page">
   <div class="header">
@@ -45,9 +45,10 @@
       <!-- Calendario de todas las parrillas: las piezas de todas las empresas en un mes. -->
       <div id="pl-calendario" style="display:none">
         <div class="filters">
-          <div class="pr-calg-modo" role="group" aria-label="Ver por mes o por semana">
-            <button type="button" class="active" aria-pressed="true" data-act="calg-modo" data-id="mes">Mes</button>
-            <button type="button" aria-pressed="false" data-act="calg-modo" data-id="semana">Semana</button></div>
+          <div class="pr-calg-modo" role="group" aria-label="Ver por mes, por mes en semanas o por semana">
+            <button type="button" class="active" aria-pressed="true" data-act="calg-modo" data-id="mes" title="El mes en una cuadrícula compacta">Mes</button>
+            <button type="button" aria-pressed="false" data-act="calg-modo" data-id="mes_semanas" title="El mes semana por semana, con el tema de cada semana y la pieza completa">Mes por semanas</button>
+            <button type="button" aria-pressed="false" data-act="calg-modo" data-id="semana" title="Una semana con la pieza completa">Semana</button></div>
           <div class="fg pr-calg-nav"><label for="cg-mes">Mes</label>
             <button type="button" class="btn-secondary pr-btn" id="cg-prev" data-act="calg-mes" data-id="-1" aria-label="Mes anterior" title="Mes anterior">◀</button>
             <input type="month" id="cg-mes">
@@ -438,6 +439,6 @@
   <script src="../js/panel/parrillas-lib.js?v=20261203b"></script>
   <script src="../js/panel/auth.js?v=20261123"></script>
   <script src="../js/shared/solo-lectura.js?v=20261203d"></script>
-  <script src="../js/panel/parrillas.js?v=20261203d"></script>
+  <script src="../js/panel/parrillas.js?v=20261203e"></script>
 </body>
 </html>

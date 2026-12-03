@@ -1536,6 +1536,7 @@
   function initCalendarioGeneral() {
     calMes = hoy.slice(0, 7) + '-01';
     calLunes = P.lunesDe(hoy);
+    try { var m = localStorage.getItem('mk_parrillas_calendario_modo'); if (['mes', 'mes_semanas', 'semana'].indexOf(m) >= 0) calModo = m; } catch (e) { /* sin localStorage */ }
     $('cg-empresa').innerHTML = opcionesEmpresas(true);
     $('cg-canal').innerHTML = '<option value="">Todos</option>' + optsHtml(CAT.CANALES, '');
     $('cg-estado').innerHTML = '<option value="">Todos</option>' + optsHtml(CAT.ESTADOS, '');
@@ -1557,12 +1558,15 @@
     $('cg-hoy').title = sem ? 'Ir a esta semana' : 'Ir a este mes';
     $('cg-mes').value = mesInput(sem ? mesDeSemana(calLunes) : calMes);
   }
+  var MODOS_CAL = ['mes', 'mes_semanas', 'semana'], LS_MODO_CAL = 'mk_parrillas_calendario_modo';
   function cambiarModoCal(m) {
-    if (m === calModo) return;
+    if (m === calModo || MODOS_CAL.indexOf(m) < 0) return;
     // Del mes a la semana: la de hoy si es este mes; si no, la primera del mes. De la semana al mes: el mes de esa semana.
     if (m === 'semana') calLunes = calMes === hoy.slice(0, 7) + '-01' ? P.lunesDe(hoy) : primeraSemana(calMes);
-    else calMes = mesDeSemana(calLunes);
+    else if (calModo === 'semana') calMes = mesDeSemana(calLunes);
     calModo = m;
+    // La vista elegida se recuerda en este navegador (como las preferencias del Tablero).
+    try { localStorage.setItem(LS_MODO_CAL, m); } catch (e) { /* sin localStorage: no se recuerda */ }
     pintarModoCal();
     renderCalendarioGeneral();
   }
@@ -1628,7 +1632,9 @@
 
   function renderCalendarioGeneral() {
     if (!calMes) return;
-    if (calModo === 'semana') renderSemanaCal(); else renderMesCal();
+    if (calModo === 'semana') renderSemanaCal();
+    else if (calModo === 'mes_semanas') renderMesSemanasCal();
+    else renderMesCal();
   }
 
   function renderMesCal() {
@@ -1655,38 +1661,85 @@
     $('cg-cuerpo').innerHTML = html + '</div>' + leyendaCal(c) + '</div>';
   }
 
+  var DOW_CORTO = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  var MES_CORTO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  // Tema de la semana de cada parrilla (la franja «SEMANA n — tema» del Excel), de las empresas del filtro.
+  // soloMes: solo las parrillas de ese mes (en «Mes por semanas» la semana del 30-nov es de diciembre).
+  function temasSemana(c, lunes, soloMes) {
+    return semanasTodas.filter(function (x) {
+      var p = c.parById[x.parrilla_id];
+      return x.lunes === lunes && p && (!c.fe || p.empresa === c.fe) && (!soloMes || p.mes === soloMes);
+    }).sort(function (a, b) { return ordenEmpresa(c.parById[a.parrilla_id].empresa) - ordenEmpresa(c.parById[b.parrilla_id].empresa) || a.parrilla_id - b.parrilla_id; });
+  }
+  function temasHtml(c, temas) {
+    return temas.map(function (x) {
+      var emp = c.parById[x.parrilla_id].empresa;
+      return '<span class="pr-calw-tema-emp"><span class="sigla-badge sigla-' + esc(emp) + '">' + esc(etiquetaEmpresa(emp)) + '</span>' + esc(x.tema) + '</span>';
+    }).join('');
+  }
+  // La pieza completa (vistas «Semana» y «Mes por semanas»).
+  function tarjetaCal(c, z) {
+    var emp = c.parById[z.parrilla_id].empresa, atr = atrasada(z);
+    var redes = (z.redes || []).map(function (r) { var x = CAT.REDES.filter(function (y) { return y[0] === r; })[0]; return x ? x[2] : r; }).join(' · ');
+    return '<button class="pr-calw-card sigla-' + esc(emp) + (z.estado === 'descartada' ? ' descartada' : '') + (atr ? ' atrasada' : '') + '" data-act="calg-pieza" data-id="' + z.id + '" title="' + esc(tipPieza(z, emp)) + '">' +
+      '<span class="pr-calw-top"><b>' + esc(etiquetaEmpresa(emp)) + '</b>' + (z.hora ? '<span>' + esc(hhmm(z.hora)) + '</span>' : '') + '</span>' +
+      '<span class="pr-calw-tema">' + esc(z.tema) + '</span>' +
+      '<span class="pr-calw-meta">' + esc(P.etiqueta(CAT.CANALES, z.canal)) + (z.formato ? ' · ' + esc(z.formato) : '') + '</span>' +
+      (redes ? '<span class="pr-calw-meta">' + esc(redes) + '</span>' : '') +
+      '<span class="pr-calw-est"><i style="background:' + (CAT.ESTADO_COLOR[z.estado] || '#a0aec0') + '"></i>' + esc(P.etiqueta(CAT.ESTADOS, z.estado)) +
+      (atr ? ' · <em>atrasada</em>' : '') + '</span></button>';
+  }
+
   function renderSemanaCal() {
     var ini = calLunes, fin = sumarDias(calLunes, 6), c = piezasCal(ini, fin);
     var rango = ini.slice(0, 4) === fin.slice(0, 4) ? P.rangoTxt(ini, fin) + ' de ' + fin.slice(0, 4)
       : P.rangoTxt(ini, ini) + ' de ' + ini.slice(0, 4) + ' al ' + P.rangoTxt(fin, fin) + ' de ' + fin.slice(0, 4);
-    // Tema de la semana de cada parrilla (la franja «SEMANA n — tema» del Excel), de las empresas del filtro.
-    var temas = semanasTodas.filter(function (x) { var p = c.parById[x.parrilla_id]; return x.lunes === calLunes && p && (!c.fe || p.empresa === c.fe); })
-      .sort(function (a, b) { return ordenEmpresa(c.parById[a.parrilla_id].empresa) - ordenEmpresa(c.parById[b.parrilla_id].empresa) || a.parrilla_id - b.parrilla_id; });
-    var temasHtml = semanasError ? '<div class="pr-calw-temas"><span class="mk-warn">No se pudieron cargar los temas de la semana: ' + esc(semanasError) + '</span></div>' :
-      temas.length ? '<div class="pr-calw-temas"><span class="pr-calw-temas-t">Tema de la semana:</span>' + temas.map(function (x) {
-        var emp = c.parById[x.parrilla_id].empresa;
-        return '<span class="pr-calw-tema-emp"><span class="sigla-badge sigla-' + esc(emp) + '">' + esc(etiquetaEmpresa(emp)) + '</span>' + esc(x.tema) + '</span>';
-      }).join('') + '</div>' : '';
-    function tarjeta(z) {
-      var emp = c.parById[z.parrilla_id].empresa, atr = atrasada(z);
-      var redes = (z.redes || []).map(function (r) { var x = CAT.REDES.filter(function (y) { return y[0] === r; })[0]; return x ? x[2] : r; }).join(' · ');
-      return '<button class="pr-calw-card sigla-' + esc(emp) + (z.estado === 'descartada' ? ' descartada' : '') + (atr ? ' atrasada' : '') + '" data-act="calg-pieza" data-id="' + z.id + '" title="' + esc(tipPieza(z, emp)) + '">' +
-        '<span class="pr-calw-top"><b>' + esc(etiquetaEmpresa(emp)) + '</b>' + (z.hora ? '<span>' + esc(hhmm(z.hora)) + '</span>' : '') + '</span>' +
-        '<span class="pr-calw-tema">' + esc(z.tema) + '</span>' +
-        '<span class="pr-calw-meta">' + esc(P.etiqueta(CAT.CANALES, z.canal)) + (z.formato ? ' · ' + esc(z.formato) : '') + '</span>' +
-        (redes ? '<span class="pr-calw-meta">' + esc(redes) + '</span>' : '') +
-        '<span class="pr-calw-est"><i style="background:' + (CAT.ESTADO_COLOR[z.estado] || '#a0aec0') + '"></i>' + esc(P.etiqueta(CAT.ESTADOS, z.estado)) +
-        (atr ? ' · <em>atrasada</em>' : '') + '</span></button>';
-    }
-    var DOW = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'], MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-    var html = '<div class="card">' + cabeceraCal(c, 'Semana del ' + rango, 'en la semana del ' + rango) + temasHtml + '<div class="pr-calw">';
+    var temas = temasSemana(c, calLunes, null);
+    var bloqueTemas = semanasError ? '<div class="pr-calw-temas"><span class="mk-warn">No se pudieron cargar los temas de la semana: ' + esc(semanasError) + '</span></div>' :
+      temas.length ? '<div class="pr-calw-temas"><span class="pr-calw-temas-t">Tema de la semana:</span>' + temasHtml(c, temas) + '</div>' : '';
+    var html = '<div class="card">' + cabeceraCal(c, 'Semana del ' + rango, 'en la semana del ' + rango) + bloqueTemas + '<div class="pr-calw">';
     for (var i = 0; i < 7; i++) {
       var d = sumarDias(ini, i), zs = c.porDia[d] || [];
       html += '<div class="pr-calw-dia' + (d === hoy ? ' hoy' : '') + (zs.length ? '' : ' vacio') + '">' +
-        '<div class="pr-calw-cab">' + DOW[i] + ' <strong>' + Number(d.slice(8)) + '</strong> ' + MES3[Number(d.slice(5, 7)) - 1] + (d === hoy ? ' · hoy' : '') + '</div>' +
-        (zs.length ? zs.map(tarjeta).join('') : '<div class="pr-calw-sin">—</div>') + '</div>';
+        '<div class="pr-calw-cab">' + DOW_CORTO[i] + ' <strong>' + Number(d.slice(8)) + '</strong> ' + MES_CORTO[Number(d.slice(5, 7)) - 1] + (d === hoy ? ' · hoy' : '') + '</div>' +
+        (zs.length ? zs.map(function (z) { return tarjetaCal(c, z); }).join('') : '<div class="pr-calw-sin">—</div>') + '</div>';
     }
     $('cg-cuerpo').innerHTML = html + '</div>' + leyendaCal(c) + '</div>';
+  }
+
+  // «Mes por semanas»: el mes completo en filas de semana. Cada semana lleva su franja (número, rango, conteo y el tema de la
+  // semana de cada parrilla del mes) y debajo sus siete días con la pieza completa. Una semana sin piezas queda en una línea.
+  function renderMesSemanasCal() {
+    var ini = calMes, fin = P.finDeMes(calMes), c = piezasCal(ini, fin);
+    var html = '<div class="card">' + cabeceraCal(c, P.mesTxt(calMes), 'en ' + P.mesTxt(calMes)) +
+      (semanasError ? '<div class="pr-calw-temas"><span class="mk-warn">No se pudieron cargar los temas de la semana: ' + esc(semanasError) + '</span></div>' : '') +
+      '<div class="pr-calms-dow">' + DOW_CORTO.map(function (d) { return '<div>' + d + '</div>'; }).join('') + '</div>';
+    P.semanasDelMes(calMes).forEach(function (s) {
+      var dias = [], zsSem = [];
+      for (var i = 0; i < 7; i++) {
+        var d = sumarDias(s.lunes, i);
+        dias.push(d);
+        if (d >= ini && d <= fin) zsSem = zsSem.concat(c.porDia[d] || []);
+      }
+      var act = zsSem.filter(function (z) { return z.estado !== 'descartada'; });
+      var pub = act.filter(function (z) { return z.estado === 'publicada'; }).length, atr = act.filter(atrasada).length;
+      var ct = act.length ? act.length + (act.length === 1 ? ' pieza' : ' piezas') + ' · ' + pub + (pub === 1 ? ' publicada' : ' publicadas') +
+        (atr ? ' · <span class="pr-calms-atr">' + atr + (atr === 1 ? ' atrasada' : ' atrasadas') + '</span>' : '') : (zsSem.length ? 'solo descartadas' : 'sin piezas');
+      var temas = temasSemana(c, s.lunes, calMes);
+      html += '<div class="pr-calms-sem"><span class="pr-calms-sem-tit"><strong>Semana ' + s.n + '</strong> · ' + esc(P.rangoTxt(s.desde, s.hasta)) +
+        ' <span class="pr-calms-sem-ct">· ' + ct + '</span></span>' +
+        (temas.length ? '<span class="pr-calms-temas">' + temasHtml(c, temas) + '</span>' : '') +
+        '<button type="button" class="pr-calms-ver" data-act="calg-semana" data-id="' + s.lunes + '">Ver semana ›</button></div>';
+      if (!zsSem.length) { html += '<div class="pr-calms-vacia">Sin piezas esta semana.</div>'; return; }
+      html += '<div class="pr-calw pr-calms-fila">' + dias.map(function (d) {
+        var fuera = d < ini || d > fin, zs = fuera ? [] : (c.porDia[d] || []);
+        return '<div class="pr-calw-dia' + (fuera ? ' fuera' : '') + (d === hoy ? ' hoy' : '') + (zs.length ? '' : ' vacio') + '">' +
+          '<div class="pr-calms-num"><span class="pr-cal-dnom">' + esc(P.fechaCorta(d).split(' ')[0]) + ' </span>' + Number(d.slice(8)) +
+          (fuera ? ' ' + MES_CORTO[Number(d.slice(5, 7)) - 1] : '') + (d === hoy ? ' · hoy' : '') + '</div>' +
+          zs.map(function (z) { return tarjetaCal(c, z); }).join('') + '</div>';
+      }).join('') + '</div>';
+    });
+    $('cg-cuerpo').innerHTML = html + leyendaCal(c) + '</div>';
   }
 
   async function abrirPiezaDeCalendario(id) {

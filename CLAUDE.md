@@ -739,6 +739,11 @@ indicadores) está más abajo, en «Parrillas · Fase 2».
   cruza meses trae las piezas de las dos parrillas. ◀ ▶ mueven una semana y «Hoy» va a la actual; el campo Mes muestra el mes de la semana (el de su jueves) y al
   elegir otro mes va a su primera semana con esa misma regla. En la vista Mes, el número de cada día lleva a su semana (`calg-semana`). Al pasar de Mes a Semana se va
   a la semana de hoy (si es el mes actual) o a la primera del mes; de Semana a Mes, al mes de esa semana. `calg-modo` y `calg-semana` están en la lista blanca de solo lectura.
+  **Mes por semanas** (pedido del usuario 2026-12-03, «ver mes-semana en una sola visualización»; `renderMesSemanasCal`, CSS `.pr-calms-*`): el mes completo en filas
+  de semana. Cada semana lleva una franja oscura (como la del Excel) con «Semana n · rango», piezas / publicadas / atrasadas, el tema de la semana de cada parrilla
+  DE ESE MES (la semana del 30-nov en diciembre no trae el tema de noviembre) y «Ver semana ›»; debajo, sus siete días con la pieza completa (`tarjetaCal`, la misma
+  de la vista Semana). Los días de otro mes salen en gris y vacíos; una semana sin piezas queda en una línea. Los tres modos (Mes · Mes por semanas · Semana) se
+  recuerdan en `localStorage` de ese navegador (`mk_parrillas_calendario_modo`; «Ver semana ›» no cambia lo guardado). Por defecto, Mes.
 - **Importar desde Excel** (ExcelJS 4.4.0 de cdn.jsdelivr.net, cargado solo al importar/exportar): reconoce las columnas por su título (no por posición), el
   encabezado por las etiquetas «MARCA:», «SECCIÓN PERMANENTE:»…, las filas de semana y fechas como «Martes 11/08» o fechas de Excel. Deduce empresa (título /
   marca / nombre del archivo) y mes/año (el año en que coinciden los días de la semana escritos); el usuario los confirma. Canal y estado se mapean de texto
