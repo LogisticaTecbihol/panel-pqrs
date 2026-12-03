@@ -638,7 +638,8 @@
         return d.a ? 'Tema de ' + sem + ': «' + esc(d.a) + '»' : 'Quitó el tema de ' + sem + (d.de ? ' («' + esc(d.de) + '»)' : '');
       }
       case 'pieza_creada': return (enPieza ? 'Creó la pieza' : 'Agregó la pieza' + pieza) + ' (' + esc(P.fechaCorta(d.fecha)) + ' · ' + esc(P.etiqueta(CAT.CANALES, d.canal)) + ')';
-      case 'pieza_estado': return (enPieza ? 'Estado' : 'Pieza' + pieza) + ': <strong>' + esc(P.etiqueta(CAT.ESTADOS, d.de)) + '</strong> → <strong>' + esc(P.etiqueta(CAT.ESTADOS, d.a)) + '</strong>';
+      case 'pieza_estado': return (enPieza ? 'Estado' : 'Pieza' + pieza) + ': <strong>' + esc(P.etiqueta(CAT.ESTADOS, d.de)) + '</strong> → <strong>' + esc(P.etiqueta(CAT.ESTADOS, d.a)) + '</strong>' +
+        (d.desde_tarea ? ' <span class="ef-help">(al mover la tarea <a href="mercadeo.html?tarea=' + encodeURIComponent(d.desde_tarea) + '">#' + esc(d.desde_tarea) + '</a> en el Tablero)</span>' : '');
       case 'pieza_datos': return 'Modificó ' + (enPieza ? '' : 'la pieza' + pieza + ': ') + cambiosTxt(d.cambios);
       case 'pieza_eliminada': return '🗑 Eliminó la pieza' + pieza + ' (' + esc(P.fechaCorta(d.fecha)) + ' · ' + esc(P.etiqueta(CAT.ESTADOS, d.estado)) + ')';
       case 'adjunto_agregado': return '📎 Adjuntó «' + esc(d.nombre) + '»' + (enPieza ? '' : ' a la pieza' + pieza);
@@ -1698,6 +1699,8 @@
         (t.fecha_limite ? ' · Fecha límite: ' + esc(fmtDateOnly(t.fecha_limite)) : '') + '</div>' +
         (abierta && ed ? '<div class="ef-help">El responsable de la pieza va a la tarea: si lo cambias aquí, también cambia allá (quien Laura agregue en el Tablero se conserva).</div>' : '') +
         '<div class="ef-help">Al publicar la pieza, la tarea pasa sola a «Entregada / Publicada»; si la descartas o la eliminas, se cancela.</div>' +
+        (abierta ? '<div class="ef-help">Al mover la tarea en el Tablero, la pieza avanza sola (nunca retrocede): Confirmada o En producción → En diseño; ' +
+          'En validación → Por aprobar; Entregada → Lista. Sin copy se queda en «En diseño».</div>' : '') +
         '<a class="btn-ver" href="mercadeo.html?tarea=' + t.id + '" style="margin-top:6px">Abrir en el Tablero</a></div>';
     } else {
       var previa = t ? '<div class="ef-help" style="margin-bottom:6px">La tarea #' + t.id + ' de esta pieza quedó «' + esc(CAT.TAREA_T[t.estado] || t.estado) + '».</div>' : '';
@@ -2467,6 +2470,11 @@
     _sb.channel('mercadeo-parrillas')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'mercadeo_parrillas' }, programarRecarga)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'mercadeo_parrilla_piezas' }, programarRecarga)
+      // Tareas del Tablero ligadas a piezas: su estado y responsables se ven en la fila y en la pieza (0053, 0056, 0057).
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'mercadeo_tareas' }, function (p) {
+        var r = (p && (p.new && p.new.parrilla_pieza_id ? p.new : p.old)) || {};
+        if (r.parrilla_pieza_id && actual) programarRecarga();
+      })
       .subscribe();
   } catch (e) { /* sin Realtime: queda la recarga al volver a la pestaña */ }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) programarRecarga(); });

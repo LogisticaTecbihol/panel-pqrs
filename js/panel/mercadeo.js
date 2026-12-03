@@ -481,7 +481,24 @@
       return;
     }
     avisarSolicitante(Number(id), 'estado', t.origen);
+    avisoPieza(t.parrilla_pieza_id, estado);
     cargar(false);
+  }
+
+  // Migración 0057: al mover la tarea de una pieza de parrilla, la pieza avanza sola (solo hacia adelante; sin copy no pasa de «En diseño»).
+  // Se relee la pieza para decir en qué quedó o por qué no avanzó.
+  var PIEZA_META = { confirmada: 'en_diseno', en_produccion: 'en_diseno', en_validacion: 'por_aprobar', entregada: 'lista' };
+  var PIEZA_T = { idea: 'Idea', en_diseno: 'En diseño', por_aprobar: 'Por aprobar', lista: 'Lista', programada: 'Programada', publicada: 'Publicada', descartada: 'Descartada' };
+  async function avisoPieza(piezaId, estado) {
+    var meta = PIEZA_META[estado];
+    if (!piezaId || !meta) return;
+    var r = await _sb.from('mercadeo_parrilla_piezas').select('estado,texto').eq('id', piezaId).maybeSingle();
+    if (r.error || !r.data) return;
+    var z = r.data;
+    if (z.estado === meta) showToast('🗓️ La pieza de la parrilla quedó «' + PIEZA_T[meta] + '»');
+    else if ((meta === 'por_aprobar' || meta === 'lista') && !String(z.texto || '').trim() && (z.estado === 'idea' || z.estado === 'en_diseno')) {
+      showToast('🗓️ La pieza de la parrilla sigue «' + PIEZA_T[z.estado] + '»: le falta el copy para pasar a «' + PIEZA_T[meta] + '». Escríbelo en Parrillas.', '#e67e22');
+    }
   }
 
   function mover(id, dir) {
@@ -656,7 +673,8 @@
       : t && t.parrilla_pieza_id
         ? '<div class="mk-flag" style="background:#f3e8ff;color:#6b21a8">🗓️ Tarea creada desde una <a href="parrillas.html?pieza=' + encodeURIComponent(t.parrilla_pieza_id) + '" style="font-weight:700">pieza de la parrilla de contenido</a>. ' +
           'El responsable de la pieza queda como responsable de esta tarea: si lo cambian en la parrilla, cambia aquí (lo que se cambie aquí no cambia la pieza). ' +
-          'Cuando la pieza se marca como Publicada, esta tarea pasa sola a Entregada; si la pieza se descarta o se elimina, se cancela.</div>'
+          'Cuando la pieza se marca como Publicada, esta tarea pasa sola a Entregada; si la pieza se descarta o se elimina, se cancela. ' +
+          'Y al mover esta tarea, la pieza avanza sola (nunca retrocede): Confirmada o En producción → En diseño; En validación → Por aprobar; Entregada → Lista (sin copy se queda en En diseño).</div>'
         : '';
     var esPed = !!(t && t.origen === 'panel_pedidos');
     $('t-solicitud').style.display = esPed ? '' : 'none';
@@ -724,10 +742,11 @@
     showToast(editId ? '✅ Tarea actualizada' : '✅ Tarea creada');
     abrirGrupo(editId ? d.estado : 'solicitada', d.responsables);   // con los grupos contraídos por defecto, la tarea guardada debe quedar a la vista (antes de MODAL.close, que borra editId)
     // Si cambió el estado de una solicitud de Pedidos, se avisa al solicitante (se captura antes de cerrar el modal).
-    var avisoEstado = editId && diff && diff.estado ? { id: editId, origen: orig ? orig.origen : null } : null;
+    var avisoEstado = editId && diff && diff.estado ? { id: editId, origen: orig ? orig.origen : null, pieza: orig ? orig.parrilla_pieza_id : null, estado: diff.estado } : null;
     MODAL.close('tarea-overlay');
     if (avisoEstado) avisarSolicitante(avisoEstado.id, 'estado', avisoEstado.origen);
     await cargar(false);
+    if (avisoEstado && avisoEstado.pieza) avisoPieza(avisoEstado.pieza, avisoEstado.estado);
   }
 
   async function eliminarTarea() {

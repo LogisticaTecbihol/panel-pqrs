@@ -919,6 +919,26 @@ automática** (cuenta en Indicadores y se mueve en el Tablero), aceptando la exc
   la interfaz con el arnés y el Supabase simulado (crear con responsable, cambiar, pieza nueva, falla de la tarea, botón, pieza Lista, Tablero agrupado y detalle, Lector).
   **No probado con una sesión real.**
 
+### Parrillas · la pieza avanza con su tarea del Tablero (migración 0057, aplicada el 2026-12-03)
+
+Pedido del usuario tras preguntar si lo que se hace con la tarea en el Tablero se refleja en Parrillas (antes no: 0053 y 0056 solo van de la pieza a la tarea).
+Correspondencia aprobada, **solo hacia adelante**: tarea Confirmada o En producción → pieza En diseño; En validación / aprobación → Por aprobar; Entregada / Publicada → Lista.
+- **BD**: `trg_parrilla_avance` (AFTER UPDATE OF estado en `mercadeo_tareas`, solo con `parrilla_pieza_id`; función `mercadeo_tareas_parrilla_avance`, SECURITY DEFINER, sin EXECUTE
+  para `authenticated`/`anon`). Nunca retrocede la pieza (si ya va más adelante, p. ej. Programada, o la tarea vuelve a una columna anterior, no cambia); **sin copy no pasa de En diseño**
+  (desde Por aprobar el copy es obligatorio); no toca piezas Descartadas ni parrillas Cerradas; Recibido, Cancelada y Rechazada no mueven la pieza; nunca bloquea el movimiento de la
+  tarea (WARNING). No hay bucle: la pieza solo mueve la tarea al pasar a Publicada / Descartada (0053), estados que esta regla nunca pone. El cambio queda en la bitácora de la parrilla
+  como `pieza_estado` a nombre de quien movió la tarea, con `desde_tarea` (GUC `mercadeo.estado_desde_tarea`, que solo fija esta función; `mercadeo_parrilla_piezas_bitacora` reescrita
+  desde su definición vigente). Sin relleno: al aplicarla la única tarea de parrilla (#137) estaba en Recibido.
+- **Tablero** (`mercadeo.js`: `avisoPieza`, `PIEZA_META`): tras mover una tarea de parrilla (flechas, arrastre o el modal) relee la pieza y avisa «La pieza de la parrilla quedó «…»», o en
+  naranja «sigue «En diseño»: le falta el copy para pasar a «…»». El recuadro del detalle de la tarea explica la correspondencia.
+- **Parrillas** (`parrillas.js`): Realtime también sobre `mercadeo_tareas` (solo filas con `parrilla_pieza_id` y con una parrilla abierta), así el chip «🗂️ #N» y la sección de la tarea
+  se actualizan solos; la bitácora dice «(al mover la tarea #N en el Tablero)» con enlace; la sección de la tarea explica la correspondencia. Si la ventana de la pieza está abierta cuando la
+  pieza cambia de estado por la tarea, su selector de estado no se refresca (guardar otros campos no reenvía el estado).
+- Probado en SQL en una transacción revertida (Confirmada → En diseño, En validación sin copy se queda, retroceso de la tarea sin efecto, con copy → Por aprobar → Lista, bitácora con
+  `desde_tarea` y usuario, pieza Programada no cambia, pieza Publicada → tarea Entregada sin bucle, Laura como gestora, GUC apagado al final) y una prueba de humo revertida en producción tras
+  aplicarla (#137 y parrilla cerrada; sin advertencias nuevas del asesor de seguridad); la interfaz con el arnés y el Supabase simulado (avance con las flechas del Tablero, avisos, bitácora
+  con enlace, ayuda en la pieza). **No probado con una sesión real.**
+
 ## Encuestas > pestaña Indicadores
 
 `panel/encuestas.html` + `js/panel/encuestas.js` tienen dos pestañas (Respuestas / Indicadores; `#indicadores` abre la segunda).
