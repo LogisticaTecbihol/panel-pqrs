@@ -733,6 +733,12 @@ indicadores) está más abajo, en «Parrillas · Fase 2».
   «Ver descartadas» (ocultas por defecto). Encabezado con piezas, empresas, publicadas y atrasadas del mes. El clic abre la pieza en su parrilla y «← Parrillas»
   regresa al calendario en el mismo mes. Solo consulta (`calg-mes` y `calg-pieza` están en la lista blanca de `solo-lectura.js`); no crea piezas. Usa `piezasTodas`
   (la consulta de la lista ahora trae también `tema` y `hora`). En el celular se ve como lista por día, sin los días vacíos.
+  **Mes | Semana** (pedido del usuario 2026-12-03): la vista **Semana** (`renderSemanaCal`, CSS `.pr-calw-*`) muestra siete columnas de lunes a domingo con cada pieza
+  completa (empresa, hora, tema sin recortar, canal · formato, redes, estado y «atrasada») y, arriba, el **tema de la semana** de cada parrilla
+  (`mercadeo_parrilla_semanas`, que la lista ahora también carga en `semanasTodas`; si esa consulta falla, la semana lo dice y las piezas se ven igual). Una semana que
+  cruza meses trae las piezas de las dos parrillas. ◀ ▶ mueven una semana y «Hoy» va a la actual; el campo Mes muestra el mes de la semana (el de su jueves) y al
+  elegir otro mes va a su primera semana con esa misma regla. En la vista Mes, el número de cada día lleva a su semana (`calg-semana`). Al pasar de Mes a Semana se va
+  a la semana de hoy (si es el mes actual) o a la primera del mes; de Semana a Mes, al mes de esa semana. `calg-modo` y `calg-semana` están en la lista blanca de solo lectura.
 - **Importar desde Excel** (ExcelJS 4.4.0 de cdn.jsdelivr.net, cargado solo al importar/exportar): reconoce las columnas por su título (no por posición), el
   encabezado por las etiquetas «MARCA:», «SECCIÓN PERMANENTE:»…, las filas de semana y fechas como «Martes 11/08» o fechas de Excel. Deduce empresa (título /
   marca / nombre del archivo) y mes/año (el año en que coinciden los días de la semana escritos); el usuario los confirma. Canal y estado se mapean de texto

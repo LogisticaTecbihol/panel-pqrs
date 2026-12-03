@@ -797,6 +797,38 @@ a.pr-mini:hover { text-decoration: underline; }
 .pr-calg-chip.descartada span { text-decoration: line-through; }
 .pr-calg-chip.atrasada { box-shadow: inset 0 0 0 1px #fc8181; }
 .pr-cal-ley .sigla-badge { font-size: 0.64rem; }
+.pr-calg-modo { display: inline-flex; border: 1px solid #cbd5e0; border-radius: 6px; overflow: hidden; }
+.pr-calg-modo button { border: none; background: #fff; padding: 6px 14px; font-size: 0.8rem; font-weight: 700; color: #4a5568; cursor: pointer; font-family: inherit; }
+.pr-calg-modo button + button { border-left: 1px solid #cbd5e0; }
+.pr-calg-modo button.active { background: #1a5276; color: #fff; }
+.pr-calg-modo button:focus-visible { outline: 2px solid #1a5276; outline-offset: -2px; }
+.pr-calg-dianum { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.pr-calg-dianum:hover, .pr-calg-dianum:focus-visible { color: #1a5276; text-decoration: underline; }
+/* Calendario por semana: siete columnas con la pieza completa. */
+.pr-calw-temas { padding: 10px 18px; border-bottom: 1px solid #edf2f7; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.8rem; color: #2d3748; align-items: center; }
+.pr-calw-temas-t { font-weight: 700; color: #4a5568; }
+.pr-calw-tema-emp .sigla-badge { font-size: 0.64rem; margin-right: 5px; }
+.pr-calw { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.pr-calw-dia { border-right: 1px solid #edf2f7; padding: 6px; display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 300px; }
+.pr-calw-dia:last-child { border-right: none; }
+.pr-calw-dia.hoy { background: #fffbeb; }
+.pr-calw-cab { font-size: 0.72rem; color: #4a5568; text-transform: uppercase; font-weight: 700; padding: 2px 2px 6px; border-bottom: 2px solid #e2e8f0; }
+.pr-calw-cab strong { font-size: 1.05rem; color: #2d3748; margin: 0 2px; }
+.pr-calw-dia.hoy .pr-calw-cab strong { color: #b7791f; }
+.pr-calw-card { display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left; border: none; border-left: 4px solid currentColor; border-radius: 6px; padding: 6px 8px; cursor: pointer; font-family: inherit; font-size: 0.74rem; }
+.pr-calw-card:hover { filter: brightness(0.95); }
+.pr-calw-card:focus-visible { outline: 2px solid #1a5276; outline-offset: 1px; }
+.pr-calw-top { display: flex; justify-content: space-between; gap: 6px; font-size: 0.66rem; letter-spacing: 0.3px; }
+.pr-calw-top span { font-weight: 700; color: #2d3748; }
+.pr-calw-tema { color: #1a202c; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.pr-calw-meta { color: #4a5568; font-size: 0.68rem; }
+.pr-calw-est { color: #4a5568; font-size: 0.68rem; display: flex; align-items: center; gap: 4px; }
+.pr-calw-est i { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1px #fff; flex-shrink: 0; }
+.pr-calw-est em { color: #c53030; font-style: normal; font-weight: 700; }
+.pr-calw-card.atrasada { box-shadow: inset 0 0 0 1px #fc8181; }
+.pr-calw-card.descartada { opacity: 0.6; }
+.pr-calw-card.descartada .pr-calw-tema { text-decoration: line-through; }
+.pr-calw-sin { color: #cbd5e0; font-size: 0.8rem; text-align: center; padding-top: 8px; }
 /* Modal de la pieza */
 .pr-copy-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
 .pr-copy-btns { display: flex; gap: 6px; margin-bottom: 4px; }
@@ -829,6 +861,9 @@ a.pr-mini:hover { text-decoration: underline; }
   .pr-c-copy { min-width: 200px; }
   .pr-cob-mes { min-width: 0; width: 100%; }
   .pr-cal { display: block; }
+  .pr-calw { display: block; }
+  .pr-calw-dia { min-height: 0; border-right: none; border-bottom: 1px solid #edf2f7; }
+  .pr-calw-dia.vacio { display: none; }
   .pr-cal-dow { display: none; }
   .pr-cal-dia.vacio, .pr-cal-dia.fuera { display: none; }
   .pr-cal-dia { min-height: 0; border-right: none; }
