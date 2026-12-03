@@ -694,10 +694,20 @@
       $('p-empresa').value = base && base.empresa || '';
       $('p-mes').value = mesInput(base && base.mes || P.mesSiguiente(hoy.slice(0, 7) + '-01'));
       llenarEncabezado({});
+      seccionPorEmpresa();
       $('parrilla-aud').textContent = '';
     }
     actualizarCopiar();
     MODAL.open('parrilla-overlay', nuevo && !$('p-empresa').value ? 'p-empresa' : 'p-marca');
+  }
+
+  // Sección permanente de la empresa elegida (CAT.SECCION_PERMANENTE). Solo reemplaza lo que no escribió la persona:
+  // el campo vacío o la sección de otra empresa que se puso sola. Lo escrito a mano no se toca.
+  function seccionPorEmpresa() {
+    if (encModo === 'editar') return;
+    var actualTxt = P.sinTildes($('p-seccion').value.trim());
+    var puesta = !actualTxt || Object.keys(CAT.SECCION_PERMANENTE).some(function (k) { return P.sinTildes(CAT.SECCION_PERMANENTE[k]) === actualTxt; });
+    if (puesta) $('p-seccion').value = CAT.SECCION_PERMANENTE[$('p-empresa').value] || '';
   }
 
   // «Copiar el encabezado de la última parrilla» (solo al crear): la anterior de la misma empresa.
@@ -1829,7 +1839,7 @@
     'encabezado-editar': function () { abrirEncabezado('editar'); },
     'copiar-anterior': function (id) {
       var p = parrillas.filter(function (x) { return x.id === Number(id); })[0];
-      if (p) { llenarEncabezado(p); encCopiarDe = p.id; showToast('Encabezado de ' + P.mesTxt(p.mes) + ' copiado (también sus productos clave): ajústalo y guarda'); }
+      if (p) { llenarEncabezado(p); seccionPorEmpresa(); encCopiarDe = p.id; showToast('Encabezado de ' + P.mesTxt(p.mes) + ' copiado (también sus productos clave): ajústalo y guarda'); }
     },
     'pilar-agregar': agregarPilar,
     'pilar-sugerido': function (nom) {
@@ -1888,7 +1898,7 @@
   ['f-empresa', 'f-anio', 'f-estado'].forEach(function (id) { $(id).addEventListener('change', renderLista); });
   ['z-f-canal', 'z-f-estado', 'z-f-resp'].forEach(function (id) { $(id).addEventListener('change', renderVista); });
   $('z-f-buscar').addEventListener('input', renderVista);
-  $('p-empresa').addEventListener('change', actualizarCopiar);
+  $('p-empresa').addEventListener('change', function () { seccionPorEmpresa(); actualizarCopiar(); });
   $('p-mes').addEventListener('change', actualizarCopiar);
   $('p-pilar-in').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); agregarPilar(); } });
   $('z-pilar').addEventListener('change', function () {

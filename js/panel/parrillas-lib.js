@@ -22,6 +22,10 @@ var PARRILLAS = (function () {
       ['youtube', 'YouTube', 'YT'], ['whatsapp', 'WhatsApp', 'WA']],
     // Empresas con parrilla: las 5 del holding + Chía Abagó y Tecbihol (CHECK de mercadeo_parrillas).
     EMPRESAS: ['PARCELAR', 'GREEN', 'RESO', 'IASO', 'IAS', 'CHIA_ABAGO', 'TECBIHOL', 'POLINIZANDO'],
+    // Sección permanente de cada empresa: el formulario de nueva parrilla la pone al elegir la empresa (se puede cambiar).
+    // Tecbihol y Polinizando no tienen: el campo queda vacío.
+    SECCION_PERMANENTE: { PARCELAR: 'Rompiendo mitos', CHIA_ABAGO: 'Producto de la semana', IASO: 'Agrotip de la semana',
+      RESO: 'Diagnóstico Reso', GREEN: 'El beneficio Green de la semana', IAS: 'Fisiología de la semana' },
     // Estados que exigen copy (igual que el trigger) y los que ya no cuentan como pendientes.
     CON_COPY: ['por_aprobar', 'lista', 'programada', 'publicada'],
     CERRADAS: ['publicada', 'descartada'],

@@ -753,6 +753,11 @@ escrito en «Otro», no códigos).
   es de escritura. «Otro» marcado sin texto no se guarda.
 - **Pilares sugeridos**: botones «＋» en el encabezado con los del Excel (Educativo / Fisiología, Producto, Interacción, Confianza, Comercial B2B, Comunidad,
   Práctico / Cuidado, Sostenibilidad / Calidad, Guía de aplicación, Solución integrada); se ocultan los que ya están.
+- **Sección permanente por empresa** (pedido del usuario 2026-12-03; `CAT.SECCION_PERMANENTE` en `parrillas-lib.js`): al elegir la empresa en el formulario
+  de nueva parrilla (también con el ➕ de la cobertura) el campo se llena con la de esa empresa: PARCELAR «Rompiendo mitos», Chía Abagó «Producto de la semana»,
+  IASO «Agrotip de la semana», RESO «Diagnóstico Reso», GREEN «El beneficio Green de la semana», IAS «Fisiología de la semana»; Tecbihol y Polinizando no tienen
+  (queda vacío). `seccionPorEmpresa()` solo reemplaza el campo vacío o una de esas secciones; lo escrito a mano no se toca. «Copiar el encabezado de la última»
+  trae la sección de esa parrilla y, si estaba vacía, pone la de la empresa. Editar el encabezado e importar desde Excel no cambian.
 - **Importar**: el formato del Excel se lleva a la opción por palabras clave (`formatoDe`; la vista previa muestra «Video reel ← «Video REEL Educativo…»»; lo que no
   se reconoce entra tal cual = «Otro») y público y audiencia se normalizan. Con el Excel de agosto, los 15 formatos caen en la lista. El detalle «(3 slides)» o
   «Educativo y Dinámico» ya no va en el formato.
