@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mercadeo — Parrillas de contenido</title>
-<link rel="stylesheet" href="../css/panel.css?v=20261203h">
+<link rel="stylesheet" href="../css/panel.css?v=20261203i">
 </head>
 <body data-modulo="mercadeo" class="pr-page">
   <div class="header">
@@ -227,7 +227,9 @@
           <div><label class="ef-label" for="z-canal">Canal / tipo *</label><select class="ef" id="z-canal"></select></div>
           <div style="grid-column:1/-1"><span class="ef-label">Redes *</span><div class="mk-checks" id="z-redes"></div></div>
           <div style="grid-column:1/-1"><label class="ef-label" for="z-tema">Producto / tema *</label>
-            <input class="ef" id="z-tema" maxlength="300" autocomplete="off" placeholder="p. ej. NOI-1 - Inducción de resistencia y cadenas carbonatadas cortas"></div>
+            <input class="ef" id="z-tema" maxlength="300" autocomplete="off" list="z-tema-sug" placeholder="p. ej. NOI-1 - Inducción de resistencia y cadenas carbonatadas cortas">
+            <datalist id="z-tema-sug"></datalist>
+            <div class="ef-help pr-tema-ctx" id="z-tema-ayuda" style="display:none"></div></div>
           <div><label class="ef-label" for="z-pilar">Pilar de contenido</label><select class="ef" id="z-pilar"></select>
             <div id="z-pilar-nuevo-box" class="ev-prod-fila" style="display:none;margin-top:6px">
               <input class="ef" id="z-pilar-nuevo" maxlength="100" autocomplete="off" placeholder="Nombre del pilar" aria-label="Nombre del pilar nuevo">
@@ -238,7 +240,8 @@
           <div></div>
           <div style="grid-column:1/-1"><span class="ef-label">Público objetivo</span>
             <div class="mk-checks" id="z-publico" role="group" aria-label="Público objetivo"></div>
-            <input class="ef" id="z-publico-otro" maxlength="150" autocomplete="off" placeholder="¿Qué otro público?" aria-label="Otro público" style="display:none;margin-top:6px"></div>
+            <input class="ef" id="z-publico-otro" maxlength="150" autocomplete="off" placeholder="¿Qué otro público?" aria-label="Otro público" style="display:none;margin-top:6px">
+            <div class="ef-help" id="z-publico-ayuda" style="display:none">Tomado de la audiencia de la parrilla: ajústalo si esta pieza va dirigida a otro público.</div></div>
           <div style="grid-column:1/-1"><label class="ef-label" for="z-objetivo">Objetivo de la pieza</label>
             <textarea class="ef" id="z-objetivo" rows="2" maxlength="1000"></textarea></div>
           <div style="grid-column:1/-1">
@@ -445,6 +448,6 @@
   <script src="../js/panel/parrillas-lib.js?v=20261203b"></script>
   <script src="../js/panel/auth.js?v=20261123"></script>
   <script src="../js/shared/solo-lectura.js?v=20261203h"></script>
-  <script src="../js/panel/parrillas.js?v=20261203h"></script>
+  <script src="../js/panel/parrillas.js?v=20261203i"></script>
 </body>
 </html>

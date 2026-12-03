@@ -851,6 +851,9 @@ a.pr-mini:hover { text-decoration: underline; }
 .pr-calw-add { margin-top: auto; background: none; border: 1px dashed #cbd5e0; color: #718096; border-radius: 6px; padding: 4px 6px; font-size: 0.72rem; cursor: pointer; font-family: inherit; }
 .pr-calw-add:hover, .pr-calw-add:focus-visible { color: #1a5276; border-color: #1a5276; }
 .pr-calw-tema-btn { padding: 3px 9px; font-size: 0.74rem; }
+/* Pieza nueva: aviso de lo tomado del encabezado y contexto bajo «Producto / tema». */
+.pr-prellenado { background: #ebf8ff; border: 1px solid #bee3f8; color: #2c5282; border-radius: 6px; padding: 7px 10px; font-size: 0.78rem; margin-bottom: 10px; }
+.pr-tema-ctx b { color: #4a5568; }
 /* Modal de la pieza */
 .pr-copy-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
 .pr-copy-btns { display: flex; gap: 6px; margin-bottom: 4px; }

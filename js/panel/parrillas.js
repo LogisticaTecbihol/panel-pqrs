@@ -1028,7 +1028,8 @@
     if (id && !z) { showToast('La pieza ya no existe', '#e74c3c'); return; }
     piezaId = z ? z.id : null;
     piezaOrig = z;
-    var b = z || opciones.base || {};
+    var nueva = !z && !opciones.base;
+    var b = z || opciones.base || porDefectoPieza();
     var ed = editable();
     llenarSelectsPieza(b);
     var fecha = b.fecha || opciones.fecha || (hoy >= actual.mes && hoy <= P.finDeMes(actual.mes) ? hoy : actual.mes);
@@ -1049,7 +1050,10 @@
     $('pieza-meta').innerHTML = esc(etiquetaEmpresa(actual.empresa) + ' · ' + P.mesTxt(actual.mes)) + (z ? ' · ' + estadoBadge(z.estado) : '');
     $('z-aviso').innerHTML = actual.estado === 'cerrada'
       ? '<div class="mk-flag">🔒 La parrilla está cerrada: la pieza es de solo consulta. Reábrela para modificarla.</div>'
-      : (z && atrasada(z) ? '<div class="mk-flag">⚠ La fecha de esta pieza ya pasó y no está publicada: publícala, cámbiale la fecha o márcala como «Descartada».</div>' : '');
+      : (z && atrasada(z) ? '<div class="mk-flag">⚠ La fecha de esta pieza ya pasó y no está publicada: publícala, cámbiale la fecha o márcala como «Descartada».</div>' : '') +
+        (nueva && ed ? avisoPorDefecto(b) : '');
+    $('z-publico-ayuda').style.display = nueva && ed && b.publico ? '' : 'none';
+    pintarContextoTema();
     // Campos: deshabilitados si la parrilla está cerrada o si no gestiona (solo-lectura.js también los bloquea).
     [].forEach.call(document.querySelectorAll('#pieza-overlay .form-grid .ef, #pieza-overlay .form-grid input[type=checkbox]'), function (c) { c.disabled = !ed; });
     $('z-guardar').style.display = ed ? '' : 'none';
@@ -1072,6 +1076,41 @@
       $('z-audit').innerHTML = '';
     }
     if (!MODAL.isOpen('pieza-overlay')) MODAL.open('pieza-overlay', z || !ed ? null : 'z-tema');
+  }
+
+  // Pieza nueva: lo que se toma del encabezado de la parrilla. Redes (las de la parrilla), público objetivo (su audiencia) y, si la
+  // parrilla tiene un solo pilar, ese pilar. Lo demás (tema, formato, objetivo, copy) es propio de cada pieza: el tema trae como
+  // sugerencias los productos clave y la sección permanente, y debajo el tema de la semana de la fecha elegida.
+  function porDefectoPieza() {
+    var pil = actual.pilares || [];
+    return { redes: (actual.redes || []).slice(), publico: actual.audiencia || '', pilar: pil.length === 1 ? pil[0] : '' };
+  }
+  function avisoPorDefecto(b) {
+    var de = ['las redes'];
+    if (b.publico) de.push('el público objetivo (audiencia)');
+    if (b.pilar) de.push('el pilar (es el único)');
+    return '<div class="pr-prellenado">📋 Tomado del encabezado de la parrilla: ' + de.join(', ').replace(/, ([^,]*)$/, ' y $1') + '. Ajústalo si esta pieza es distinta.</div>';
+  }
+  function pintarContextoTema() {
+    var f = $('z-fecha').value, partes = [], sug = [];
+    var lunes = /^\d{4}-\d{2}-\d{2}$/.test(f) ? P.lunesDe(f) : null;
+    var s = lunes ? P.semanasDelMes(actual.mes).filter(function (x) { return x.lunes === lunes; })[0] : null;
+    if (s && semanas[lunes] && semanas[lunes].tema) partes.push('<b>Tema de la semana ' + s.n + ':</b> ' + esc(semanas[lunes].tema));
+    if (actual.seccion_permanente) { partes.push('<b>Sección permanente:</b> ' + esc(actual.seccion_permanente)); sug.push(actual.seccion_permanente); }
+    // Productos clave: el texto del encabezado (o, si no hay, las fichas del mes); como sugerencias, las fichas y cada parte del texto.
+    var prods = productosConFicha().filter(function (x) { return x.activo; }).map(function (x) { return x.nombre; });
+    var txt = (actual.productos_clave || '').trim();
+    if (txt || prods.length) partes.push('<b>Productos clave:</b> ' + esc(txt || prods.join(', ')));
+    var vistos = {};
+    sug = prods.concat(txt.split(/\s*[+,;]\s*/), sug).filter(function (x) {
+      var k = P.sinTildes(x.trim());
+      if (!k || vistos[k]) return false;
+      vistos[k] = true;
+      return true;
+    }).map(function (x) { return x.trim(); });
+    $('z-tema-sug').innerHTML = sug.map(function (x) { return '<option value="' + esc(x) + '"></option>'; }).join('');
+    $('z-tema-ayuda').innerHTML = partes.join(' · ');
+    $('z-tema-ayuda').style.display = partes.length ? '' : 'none';
   }
 
   function actualizarPubFecha() {
@@ -2335,6 +2374,7 @@
   $('z-f-buscar').addEventListener('input', renderVista);
   $('p-empresa').addEventListener('change', function () { seccionPorEmpresa(); actualizarCopiar(); });
   $('p-mes').addEventListener('change', function () { if (encModo === 'nuevo') pintarEmpresas(); else actualizarCopiar(); });
+  $('z-fecha').addEventListener('change', pintarContextoTema);
   $('p-empresas').addEventListener('change', function (e) { if (e.target.classList.contains('p-emp')) empresasCambiaron(); });
   $('p-secciones').addEventListener('input', function (e) { if (e.target.classList.contains('p-sec')) secPorEmp[e.target.getAttribute('data-emp')] = e.target.value; });
   $('p-pilar-in').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); agregarPilar(); } });

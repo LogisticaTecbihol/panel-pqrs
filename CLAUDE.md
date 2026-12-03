@@ -800,6 +800,14 @@ escrito en «Otro», no códigos).
   columna `marca` sigue en la BD (vacía por defecto); el Excel y el PDF usan el nombre de la empresa cuando no hay marca, y el importador la sigue leyendo.
   Probado con el arnés y el Supabase simulado (3 empresas con sección editada, copiar encabezado + segunda empresa, una sola, sin empresa, cambio de mes, choque
   23505 sin crear ninguna, editar con y sin marca, duplicar, celular). **No probado con una sesión real.**
+- **Pieza nueva con los datos de la parrilla** (pedido del usuario 2026-12-03, sin migración; `parrillas.js`: `porDefectoPieza`, `avisoPorDefecto`,
+  `pintarContextoTema`; CSS `.pr-prellenado`, `.pr-tema-ctx`): una pieza NUEVA (no la duplicada ni una existente) sale con las **redes** de la parrilla (como antes),
+  el **público objetivo** = la **audiencia** del encabezado (mismas casillas; el texto del Excel se entiende con `publicoPartes`) y, si la parrilla tiene **un solo
+  pilar**, ese pilar. Un aviso azul arriba del formulario dice qué se tomó del encabezado y bajo el público hay una ayuda; todo se puede cambiar antes de guardar.
+  Tema, formato, objetivo, copy, hora y responsable son propios de cada pieza y no se llenan. Bajo «Producto / tema» (en toda pieza) va el contexto: el **tema de la
+  semana** de la fecha elegida (se actualiza al cambiar la fecha), la **sección permanente** y los **productos clave** (el texto del encabezado o, si no hay, las fichas);
+  el campo sugiere (datalist) las fichas del mes, cada parte del texto de productos clave (separadas por `+ , ;`) y la sección permanente. Probado con el arnés y el
+  Supabase simulado (valores tomados y guardados, cambio de fecha, pieza existente y duplicada sin aviso, parrilla con un pilar y sin audiencia). **No probado con una sesión real.**
 - **Importar**: el formato del Excel se lleva a la opción por palabras clave (`formatoDe`; la vista previa muestra «Video reel ← «Video REEL Educativo…»»; lo que no
   se reconoce entra tal cual = «Otro») y público y audiencia se normalizan. Con el Excel de agosto, los 15 formatos caen en la lista. El detalle «(3 slides)» o
   «Educativo y Dinámico» ya no va en el formato.
