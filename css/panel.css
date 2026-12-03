@@ -829,23 +829,14 @@ a.pr-mini:hover { text-decoration: underline; }
 .pr-calw-card.descartada { opacity: 0.6; }
 .pr-calw-card.descartada .pr-calw-tema { text-decoration: line-through; }
 .pr-calw-sin { color: #cbd5e0; font-size: 0.8rem; text-align: center; padding-top: 8px; }
-/* Mes por semanas: el mes en filas de semana; cada una con su franja (rango, conteo y tema de cada parrilla) y la pieza completa. */
-.pr-calms-dow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: #f7fafc; border-bottom: 2px solid #e2e8f0; }
-.pr-calms-dow div { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: #4a5568; padding: 8px; text-align: center; }
-.pr-calms-sem { background: #1a3b5c; color: #fde68a; padding: 7px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 0.78rem; }
-.pr-calms-sem-tit strong { color: #fff; }
-.pr-calms-sem-ct { color: #cbd5e0; }
-.pr-calms-atr { color: #feb2b2; font-weight: 700; }
-.pr-calms-temas { display: flex; flex-wrap: wrap; gap: 4px 14px; }
-.pr-calms-temas .sigla-badge { font-size: 0.62rem; margin-right: 4px; }
-.pr-calms-ver { margin-left: auto; background: transparent; border: 1px solid rgba(255,255,255,0.45); color: #fff; border-radius: 5px; padding: 3px 10px; font-size: 0.74rem; cursor: pointer; font-family: inherit; }
-.pr-calms-ver:hover, .pr-calms-ver:focus-visible { background: rgba(255,255,255,0.15); }
-.pr-calms-fila .pr-calw-dia { min-height: 70px; border-bottom: 1px solid #edf2f7; }
-.pr-calms-fila .pr-calw-dia.fuera { background: #f7fafc; }
-.pr-calms-num { font-size: 0.76rem; font-weight: 700; color: #4a5568; }
-.pr-calw-dia.fuera .pr-calms-num { color: #cbd5e0; }
-.pr-calw-dia.hoy .pr-calms-num { color: #b7791f; }
-.pr-calms-vacia { padding: 9px 14px; font-size: 0.8rem; color: #a0aec0; border-bottom: 1px solid #edf2f7; }
+/* Mes y semana: el mes compacto arriba (la semana elegida resaltada; clic en un día la cambia) y el detalle de la semana debajo. */
+.pr-calmw-ayuda { padding: 6px 18px; font-size: 0.74rem; color: #718096; border-bottom: 1px solid #edf2f7; }
+.pr-cal-elegir .pr-cal-dia { cursor: pointer; }
+.pr-cal-elegir .pr-cal-dia:not(.sel):hover { background: #f4f9fd; }
+.pr-cal-dia.sel { background: #e8f1fa; box-shadow: inset 0 2px 0 #2b6cb0, inset 0 -2px 0 #2b6cb0; }
+.pr-cal-dia.sel.hoy { background: #fff4d6; }
+.pr-calmw-nav { display: flex; gap: 6px; }
+.pr-calmw-sem { margin-top: 16px; scroll-margin-top: 12px; }
 /* Modal de la pieza */
 .pr-copy-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
 .pr-copy-btns { display: flex; gap: 6px; margin-bottom: 4px; }
@@ -881,8 +872,7 @@ a.pr-mini:hover { text-decoration: underline; }
   .pr-calw { display: block; }
   .pr-calw-dia { min-height: 0; border-right: none; border-bottom: 1px solid #edf2f7; }
   .pr-calw-dia.vacio { display: none; }
-  .pr-calms-dow { display: none; }
-  .pr-calms-fila .pr-calw-dia { min-height: 0; }
+  .pr-calmw-mes .pr-cal, .pr-calmw-ayuda { display: none; }
   .pr-cal-dow { display: none; }
   .pr-cal-dia.vacio, .pr-cal-dia.fuera { display: none; }
   .pr-cal-dia { min-height: 0; border-right: none; }
