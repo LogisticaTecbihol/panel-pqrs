@@ -343,7 +343,8 @@ body.kb-page #main { max-width: 2200px; }
 /* Color por responsable (el JS fija --uc sólido, --ut tinte, --ub borde del tinte). Un responsable: tarjeta teñida; varios: franja dividida arriba. */
 .kb-card.u1 { background: var(--ut); box-shadow: 0 1px 4px rgba(0,0,0,0.12), inset 0 0 0 1px var(--ub); }
 .kb-card.u1:hover { box-shadow: 0 3px 10px rgba(0,0,0,0.18), inset 0 0 0 1px var(--ub); }
-.kb-card.u1 .kb-chip:not(.urg):not(.warn) { background: rgba(255,255,255,0.75); }
+/* Las etiquetas grises se aclaran sobre el tinte del responsable; los botones (PDF) y el sello de origen conservan su color. */
+.kb-card.u1 .kb-chip:not(.urg):not(.warn):not(.kb-chip-btn):not(.kb-origen) { background: rgba(255,255,255,0.75); }
 .kb-card.u1 .kb-move button { background: rgba(255,255,255,0.75); }
 .kb-card.um { overflow: hidden; }
 .kb-franja { display: flex; height: 6px; margin: -10px -12px 8px; }
@@ -466,8 +467,8 @@ textarea.ef { resize: vertical; min-height: 80px; }
 .kb-compacto .kb-grupo { gap: 6px; }
 .kb-compacto .kb-grupo-head { top: -6px; padding: 3px 8px; font-size: 0.74rem; }   /* -6px = el padding de .kb-list en compacta */
 .kb-compacto .kb-card-top { margin-bottom: 4px; }
-.kb-compacto .kb-card-top .kb-chip:not(.urg):not(.warn) { display: none; }
-.kb-compacto .kb-card-top:not(:has(.urg, .warn)) { display: none; }
+.kb-compacto .kb-card-top .kb-chip:not(.urg):not(.warn):not(.kb-origen) { display: none; }
+.kb-compacto .kb-card-top:not(:has(.urg, .warn, .kb-origen)) { display: none; }
 .kb-compacto .kb-title { margin-bottom: 3px; font-size: 0.8rem; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .kb-compacto .kb-emp { margin-bottom: 3px; }
 .kb-compacto .kb-act { display: none; }
@@ -926,8 +927,12 @@ a.pr-mini:hover { text-decoration: underline; }
 .pr-fichas-tabla .pr-clamp { max-width: 320px; }
 tr.pr-inactiva td { opacity: 0.6; }
 #fichas-overlay .filters { box-shadow: none; padding: 0 0 12px; margin-bottom: 8px; }
-.kb-chip.kb-chip-par { background: #6b21a8; }
-.kb-chip.kb-chip-par:hover { background: #581c87; }
+/* Sello de origen de la tarjeta del Tablero (evento, parrilla, Pedidos): color propio, visible también en la vista compacta. */
+.kb-chip.kb-origen { color: #fff; }
+.kb-chip.kb-origen.o-evento { background: #0f766e; }
+.kb-chip.kb-origen.o-parrilla { background: #6b21a8; }
+.kb-chip.kb-origen.o-parrilla:hover { background: #581c87; }
+.kb-chip.kb-origen.o-pedidos { background: #b45309; }
 @media (max-width: 700px) {
   .pr-prod-add { flex-wrap: wrap; width: 100%; }
   .pr-prod-add .ef { min-width: 0; width: 100%; max-width: none; }

@@ -181,7 +181,7 @@
     var q = norm($('f-buscar').value), soloUrg = $('f-urg').checked, entreg = $('f-entregadas').value;
     var origen = $('f-origen').value, asunto = $('f-asunto').value;
     return tareas.filter(function (t) {
-      if (origen && (t.origen || 'panel_mercadeo') !== origen) return false;
+      if (origen && origenDe(t) !== origen) return false;
       if (asunto && t.asunto !== asunto) return false;
       if (emp && t.empresas.indexOf(emp) < 0) return false;
       if (resp === 'mias' && t.responsables.indexOf(miId) < 0) return false;
@@ -194,6 +194,11 @@
       if (t.estado === 'entregada' && entreg === '30' && t.entregada_en && horasDesde(t.entregada_en) > 30 * 24) return false;
       return true;
     });
+  }
+
+  // De dónde viene una tarea (sello de la tarjeta y filtro «Origen»): evento aprobado > pieza de parrilla > solicitud de Pedidos > creada a mano.
+  function origenDe(t) {
+    return t.evento_id ? 'evento' : t.parrilla_pieza_id ? 'parrilla' : t.origen === 'panel_pedidos' ? 'panel_pedidos' : 'manual';
   }
 
   // Cola por regla: urgente -> clase 1..4 -> fecha límite (sin fecha al final) -> antigüedad.
@@ -245,10 +250,12 @@
   function filtrarEventos() {
     if ($('f-resp').value || $('f-clase').value || $('f-asunto').value || $('f-urg').checked) return [];
     var tipo = $('f-tipo').value, emp = $('f-empresa').value, origen = $('f-origen').value, q = norm($('f-buscar').value);
+    // Origen: las solicitudes de evento salen con «Eventos» y, si llegaron de Pedidos, con «Solicitudes de Pedidos»; no con Parrillas ni «Creadas a mano».
+    if (origen && origen !== 'evento' && origen !== 'panel_pedidos') return [];
     return eventosPend.filter(function (e) {
       if (tipo && tipo !== 'evento') return false;
       if (emp && e.empresa !== emp) return false;
-      if (origen && e.origen !== origen) return false;
+      if (origen === 'panel_pedidos' && e.origen !== 'panel_pedidos') return false;
       if (q && norm('EV-' + e.id + ' ' + e.nombre + ' ' + e.solicitante_nombre + ' ' + e.solicitante_area + ' ' + (e.empresa_otra || '') + ' ' +
         (e.origen_numero ? 'SE-' + e.origen_numero : '')).indexOf(q) < 0) return false;
       return true;
@@ -332,17 +339,19 @@
     var franja = colores.length > 1 ? '<div class="kb-franja" aria-hidden="true">' + colores.map(function (id) { return '<i style="' + EQUIPO_COLOR.estilo(id) + '"></i>'; }).join('') + '</div>' : '';
     var act = t.actividad_id && actById[t.actividad_id] ? '<div class="kb-act">📅 ' + esc(actById[t.actividad_id].nombre) + '</div>' : '';
     var esPed = t.origen === 'panel_pedidos';
-    var ped = esPed ? '<span class="kb-chip" title="Solicitud enviada desde panel-pedidos">📥 Pedidos</span>' : '';
     var prueba = t.excluir_indicadores ? '<span class="kb-chip" title="Marcada como prueba: no cuenta en los indicadores">🧪 Prueba</span>' : '';
-    var evento = t.evento_id ? '<span class="kb-chip" title="Tarea creada al aprobar el evento EV-' + esc(t.evento_id) + '">🎪 EV-' + esc(t.evento_id) + '</span>' +
-      '<span class="kb-chip kb-chip-btn" role="button" data-act="evento-pdf" data-id="' + esc(t.evento_id) + '" title="Ver todas las especificaciones del evento EV-' + esc(t.evento_id) + ' en PDF">📄 PDF</span>' : '';
-    // Tarea creada desde una pieza de la parrilla de contenido (migración 0053): el chip abre la pieza en Parrillas.
-    var parrilla = t.parrilla_pieza_id ? '<span class="kb-chip kb-chip-btn kb-chip-par" role="button" data-act="parrilla-pieza" data-id="' + esc(t.parrilla_pieza_id) +
-      '" title="Tarea creada desde una pieza de la parrilla de contenido: abrir la pieza">🗓️ Parrilla</span>' : '';
+    // Sello de origen: color propio que no se pierde con el tinte del responsable y que se ve también en la vista compacta.
+    var oT = origenDe(t), sello = '';
+    if (oT === 'evento') sello = '<span class="kb-chip kb-origen o-evento" title="Tarea creada al aprobar el evento EV-' + esc(t.evento_id) + '">🎪 Evento EV-' + esc(t.evento_id) + '</span>';
+    // Tarea de una pieza de la parrilla de contenido (migración 0053): el sello abre la pieza en Parrillas.
+    else if (oT === 'parrilla') sello = '<span class="kb-chip kb-chip-btn kb-origen o-parrilla" role="button" data-act="parrilla-pieza" data-id="' + esc(t.parrilla_pieza_id) +
+      '" title="Tarea de una pieza de la parrilla de contenido: abrir la pieza">🗓️ Parrilla</span>';
+    else if (oT === 'panel_pedidos') sello = '<span class="kb-chip kb-origen o-pedidos" title="Solicitud enviada desde panel-pedidos">📥 Pedidos</span>';
+    var pdf = t.evento_id ? '<span class="kb-chip kb-chip-btn" role="button" data-act="evento-pdf" data-id="' + esc(t.evento_id) + '" title="Ver todas las especificaciones del evento EV-' + esc(t.evento_id) + ' en PDF">📄 PDF</span>' : '';
     var quien = esPed ? '<div class="kb-act">👤 ' + esc(t.a_nombre_de_nombre || t.solicitante_nombre || '—') +
       (t.fecha_tentativa ? ' · lo necesita para ' + esc(fmtDateOnly(t.fecha_tentativa)) : '') + '</div>' : '';
     return '<div class="kb-card p-' + esc(t.prioridad) + (t.urgente ? ' urg' : '') + uClase + '"' + uEstilo + ' draggable="true" tabindex="0" role="button" data-act="tarea-abrir" data-id="' + esc(t.id) + '" aria-label="Abrir tarea: ' + esc(t.titulo) + '">' + franja +
-      '<div class="kb-card-top">' + urg + ped + evento + parrilla + prueba + '<span class="kb-chip">' + esc(TIPOS[t.tipo] || t.tipo) + '</span><span class="kb-chip" title="Clase de prioridad">' + esc(CLASE_CORTA[t.prioridad] || t.prioridad) + '</span>' + edad + '</div>' +
+      '<div class="kb-card-top">' + sello + urg + pdf + prueba + '<span class="kb-chip">' + esc(TIPOS[t.tipo] || t.tipo) + '</span><span class="kb-chip" title="Clase de prioridad">' + esc(CLASE_CORTA[t.prioridad] || t.prioridad) + '</span>' + edad + '</div>' +
       '<div class="kb-title" title="' + esc(t.titulo) + '">' + esc(t.titulo) + '</div>' +
       '<div class="kb-emp">' + empresaChips(t.empresas) + '</div>' + act + quien +
       '<div class="kb-meta">' + (fechaHtml || '<span></span>') + '<span class="kb-avatars">' + avatars + '</span></div>' +

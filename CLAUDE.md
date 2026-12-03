@@ -603,7 +603,7 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
   de color (no quitar esa regla). Las columnas son fluidas (`flex: 1 1 var(--kb-w)`, mínimo 250px / 220px en compacta, tope 420px), la página lleva `<body class="kb-page">`
   para que `#main` use todo el ancho (hasta 2200px; las demás páginas conservan 1400px) y cada columna mide casi toda la pantalla (`100dvh - 110px`) y hace scroll por dentro.
   **Vista compacta** (botón de la barra sobre el tablero, junto a «Nueva tarea», que antes estaba en los filtros): clase `kb-compacto` en `#kb-board` (no re-renderiza, así que
-  no mueve el scroll); deja título (2 líneas), empresa, fecha y responsables, y conserva solo los chips 🔥 Urgente y ⏱ de aviso (`.urg` / `.warn`); el resto, incluido el 📄 PDF
+  no mueve el scroll); deja título (2 líneas), empresa, fecha y responsables, y conserva solo el sello de origen y los chips 🔥 Urgente y ⏱ de aviso (`.kb-origen` / `.urg` / `.warn`); el resto, incluido el 📄 PDF
   del evento, se ve al abrir la tarjeta. En dispositivos sin hover (táctil) se conservan los botones ◀ ▶. **Plegar «Por aprobar»**: el botón ◀ de su cabecera la deja en una tira
   de 46px (título vertical y contador; clic en cualquier parte de la tira la abre). Ambas preferencias se guardan en `localStorage` de ESE navegador (`mk_tablero_vista_compacta`,
   `mk_tablero_por_aprobar_plegada`). Probado con un arnés de navegador y una BD simulada a 1500px y en móvil.
@@ -625,6 +625,13 @@ y el *Manual de procesos y procedimiento de EVENTOS* (carpeta «PROCEDIMIENTOS M
     botón «desplegar todo» (con 15 grupos abrir cada uno es un clic; se recuerda). `grupo-plegar` está en la lista blanca `SEGURAS` de `solo-lectura.js` (es de consulta): el Lector también contrae y despliega.
     Probado con el arnés (todo contraído al cargar, abrir y persistir tras recargar, clave vieja ignorada, `render()` por filtro, scroll de otra columna, mover a grupo nuevo y a grupo contraído existente,
     crear una tarea, Enter con teclado, Lector con acceso de solo lectura, compacta).
+- **Sello de origen y filtro «Origen»** (dic-2026, sin migración; `mercadeo.js`: `origenDe`, `tarjetaHtml`; CSS `.kb-origen`): cada tarjeta lleva primero un sello con color propio según de
+  dónde viene: **🎪 Evento EV-n** (verde azulado), **🗓️ Parrilla** (morado; es el botón que abre la pieza, `parrilla-pieza`) y **📥 Pedidos** (ámbar); las creadas a mano no llevan sello.
+  Un evento gana a una parrilla y ésta a Pedidos (`origenDe`). El sello se ve también en la vista compacta y conserva su color sobre el tinte del responsable (el fondo es el color del
+  responsable y el borde izquierdo la clase de prioridad, por eso el origen va en el sello). La regla que aclara las etiquetas en tarjetas de un solo responsable (`.kb-card.u1 .kb-chip`) ya no
+  toca los botones ni el sello: antes dejaba «🗓️ Parrilla» y «📄 PDF» en letra blanca sobre fondo casi blanco. El filtro «Origen» ofrece 🎪 Eventos, 🗓️ Parrillas, 📥 Solicitudes de Pedidos y
+  Creadas a mano (antes «Desde Pedidos» / «Creadas aquí»); en la columna «Por aprobar», las solicitudes de evento salen con «Eventos» y, si llegaron de Pedidos, con «Solicitudes de Pedidos».
+  Probado con el arnés y el Supabase simulado (una tarea de cada origen, con uno y con varios responsables, urgente, vista compacta, los cuatro filtros, Lector). No probado con una sesión real.
 - **Impacto en ventas** (nov-2026, sin migración; `js/panel/eventos-impacto.js` + modal `#impacto-overlay` de `eventos.html`): botón «📈 Ventas» en cada fila (salvo
   rechazados/cancelados) y «📈 Impacto en ventas» en el pie del modal. Cruza el evento con las ventas de panel-pedidos para ver si lo vendido cambió después de él. Solo lectura, nada se guarda.
   Cadena: navegador → Edge Function `impacto-evento` (`verify_jwt=true`, exige módulo `mercadeo`; solo recibe `evento_id` y lee de la BD fecha, empresa, municipio,
