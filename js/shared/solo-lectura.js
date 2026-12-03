@@ -22,7 +22,7 @@
     'indicadores.html': ['preset', 'actualizar'],
     'parrillas.html': ['volver', 'reintentar-parrilla', 'parrilla-abrir', 'vista', 'filtros-limpiar', 'pieza-abrir', 'vista-previa', 'copiar-copy', 'copiar-caption',
       'adj-abrir', 'exportar-excel', 'exportar-pdf', 'lista-vista', 'fichas-abrir', 'ficha-ver', 'ficha-cancelar', 'calg-mes', 'calg-pieza', 'calg-modo', 'calg-semana', 'calg-semana-sel',
-      'calg-semana-mover'],
+      'calg-semana-mover', 'pc-modo', 'pc-semana', 'pc-semana-sel', 'pc-semana-mover'],
   };
   var SELECTOR_CAMPOS = '.overlay input, .overlay select, .overlay textarea';
 

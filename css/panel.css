@@ -844,6 +844,13 @@ a.pr-mini:hover { text-decoration: underline; }
 .pr-cal-dia.sel.hoy { background: #fff4d6; }
 .pr-calmw-nav { display: flex; gap: 6px; }
 .pr-calmw-sem { margin-top: 16px; scroll-margin-top: 12px; }
+/* Calendario de una parrilla: tarjeta con el color de su canal, días de otro mes, «＋ Pieza» y el tema de la semana. */
+.pr-calw-card.pr-calw-canal { color: var(--c, #4a5568); background: #f7fafc; }
+.pr-calw-dia.fuera { background: #f7fafc; }
+.pr-calw-dia.fuera .pr-calw-cab, .pr-calw-dia.fuera .pr-calw-cab strong { color: #cbd5e0; }
+.pr-calw-add { margin-top: auto; background: none; border: 1px dashed #cbd5e0; color: #718096; border-radius: 6px; padding: 4px 6px; font-size: 0.72rem; cursor: pointer; font-family: inherit; }
+.pr-calw-add:hover, .pr-calw-add:focus-visible { color: #1a5276; border-color: #1a5276; }
+.pr-calw-tema-btn { padding: 3px 9px; font-size: 0.74rem; }
 /* Modal de la pieza */
 .pr-copy-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
 .pr-copy-btns { display: flex; gap: 6px; margin-bottom: 4px; }

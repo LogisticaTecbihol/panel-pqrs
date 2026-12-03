@@ -746,6 +746,15 @@ indicadores) está más abajo, en «Parrillas · Fase 2».
   arriba la sigue). ◀ ▶ del mes, «Hoy» y el campo Mes ponen la semana de hoy o la primera del mes; pasar a la vista Semana conserva la semana elegida. En el celular solo se
   ve el detalle de la semana (la cuadrícula del mes se oculta). Los tres modos (Mes · Mes y semana · Semana; código `mes_semanas`) se recuerdan en `localStorage` de ese
   navegador (`mk_parrillas_calendario_modo`). Por defecto, Mes. `calg-semana-sel` y `calg-semana-mover` están en la lista blanca de solo lectura.
+  **El calendario de cada parrilla** (pedido del usuario 2026-12-03; vista «📅 Calendario» de la parrilla abierta; `renderCalendario`, `htmlMesPc`, `cabSemanaPc`,
+  `htmlSemanaPc`, `tarjetaPc`, CSS `.pr-calw-canal`, `.pr-calw-add`) tiene las mismas tres vistas (Mes · Mes y semana · Semana, botones en la cabecera del calendario), solo
+  con el mes de la parrilla y las piezas de sus filtros. Como todas son de la misma empresa, el color es el del canal (como antes). Mes: la cuadrícula con la franja del
+  tema de cada semana y el número del día lleva a la vista Semana. Semana y el detalle de «Mes y semana»: «Semana n · rango», ‹ Anterior / Siguiente › sin salir del mes
+  (deshabilitados en la primera y la última), el tema de la semana con «✏️ Tema / Poner tema» y la pieza completa (canal, hora, tema, formato · pilar, redes,
+  responsable, estado, atrasada); los días de otro mes salen en gris. Quien edita agrega una pieza con «＋» (Mes) o «＋ Pieza» (Semana) en el día. La vista elegida es
+  la MISMA para los dos calendarios (`calModo`, misma clave de `localStorage`, que ahora se lee al cargar el módulo con `modoCalGuardado()`). `pc-modo`, `pc-semana`,
+  `pc-semana-sel` y `pc-semana-mover` están en la lista blanca de solo lectura. Probado con el arnés y el Supabase simulado (tres vistas, ‹ ›, clic en un día, ＋ Pieza
+  con su fecha, poner tema, filtro de canal, vista compartida con el calendario general, Lector, celular). **No probado con una sesión real.**
 - **Importar desde Excel** (ExcelJS 4.4.0 de cdn.jsdelivr.net, cargado solo al importar/exportar): reconoce las columnas por su título (no por posición), el
   encabezado por las etiquetas «MARCA:», «SECCIÓN PERMANENTE:»…, las filas de semana y fechas como «Martes 11/08» o fechas de Excel. Deduce empresa (título /
   marca / nombre del archivo) y mes/año (el año en que coinciden los días de la semana escritos); el usuario los confirma. Canal y estado se mapean de texto
