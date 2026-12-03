@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mercadeo — Parrillas de contenido</title>
-<link rel="stylesheet" href="../css/panel.css?v=20261203a">
+<link rel="stylesheet" href="../css/panel.css?v=20261203c">
 </head>
 <body data-modulo="mercadeo" class="pr-page">
   <div class="header">
@@ -33,12 +33,29 @@
     <!-- ══ Lista de parrillas ══ -->
     <div id="vista-lista" style="display:none">
       <div class="pr-toolbar">
-        <div class="mk-tabs" role="tablist" aria-label="Parrillas o indicadores">
+        <div class="mk-tabs" role="tablist" aria-label="Parrillas, calendario o indicadores">
           <button class="mk-tab active" role="tab" aria-selected="true" data-act="lista-vista" data-id="parrillas">📋 Parrillas</button>
+          <button class="mk-tab" role="tab" aria-selected="false" data-act="lista-vista" data-id="calendario">🗓️ Calendario</button>
           <button class="mk-tab" role="tab" aria-selected="false" data-act="lista-vista" data-id="indicadores">📊 Indicadores de cumplimiento</button>
         </div>
         <span class="pr-espacio"></span>
         <button class="btn-secondary pr-btn" data-act="fichas-abrir" title="Catálogo de fichas técnicas de los productos de cada empresa">🧪 Fichas de productos</button>
+      </div>
+
+      <!-- Calendario de todas las parrillas: las piezas de todas las empresas en un mes. -->
+      <div id="pl-calendario" style="display:none">
+        <div class="filters">
+          <div class="fg pr-calg-nav"><label for="cg-mes">Mes</label>
+            <button type="button" class="btn-secondary pr-btn" data-act="calg-mes" data-id="-1" aria-label="Mes anterior" title="Mes anterior">◀</button>
+            <input type="month" id="cg-mes">
+            <button type="button" class="btn-secondary pr-btn" data-act="calg-mes" data-id="1" aria-label="Mes siguiente" title="Mes siguiente">▶</button>
+            <button type="button" class="btn-clear-filters" data-act="calg-mes" data-id="0">Este mes</button></div>
+          <div class="fg"><label for="cg-empresa">Empresa</label><select id="cg-empresa"></select></div>
+          <div class="fg"><label for="cg-canal">Canal</label><select id="cg-canal"></select></div>
+          <div class="fg"><label for="cg-estado">Estado</label><select id="cg-estado"></select></div>
+          <label class="pr-calg-check"><input type="checkbox" id="cg-descartadas"> Ver descartadas</label>
+        </div>
+        <div id="cg-cuerpo"></div>
       </div>
 
       <div id="pl-indicadores" style="display:none">
@@ -417,7 +434,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="../js/panel/parrillas-lib.js?v=20261203b"></script>
   <script src="../js/panel/auth.js?v=20261123"></script>
-  <script src="../js/shared/solo-lectura.js?v=20261202d"></script>
-  <script src="../js/panel/parrillas.js?v=20261203b"></script>
+  <script src="../js/shared/solo-lectura.js?v=20261203c"></script>
+  <script src="../js/panel/parrillas.js?v=20261203c"></script>
 </body>
 </html>

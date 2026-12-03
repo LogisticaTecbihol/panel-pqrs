@@ -31,6 +31,7 @@
   var productos = [], tareasPorPieza = {}, actividad = null, extrasError = '';
   var listaVista = 'parrillas', fichaEditId = null, rolPpId = null, encCopiarDe = null;
   var recargaTimer = null;
+  var calMes = null;   // mes del calendario de todas las parrillas (pestaña «Calendario» de la lista)
 
   function $(id) { return document.getElementById(id); }
   function esc(v) { return escHtml(v === null || v === undefined ? '' : String(v)); }
@@ -62,7 +63,7 @@
     try {
       var rs = await Promise.all([
         fetchAll('mercadeo_parrillas', '*', 'id'),
-        fetchAll('mercadeo_parrilla_piezas', 'id,parrilla_id,estado,fecha,formato,publico,canal,pilar,redes,responsable,publicada_fecha', 'id'),
+        fetchAll('mercadeo_parrilla_piezas', 'id,parrilla_id,estado,fecha,hora,tema,formato,publico,canal,pilar,redes,responsable,publicada_fecha', 'id'),
         _sb.rpc('list_equipo_mercadeo'),
         fetchAll('mercadeo_productos_ficha', '*', 'id'),
         fetchAll('mercadeo_parrilla_productos', 'id,parrilla_id,producto_id', 'id'),
@@ -97,8 +98,12 @@
       $('estado-carga').style.display = 'none';
       rellenarFiltrosLista();
     }
-    if (primera) initIndicadores();
-    if (!actual) { $('vista-lista').style.display = ''; renderLista(); if (listaVista === 'indicadores') renderIndicadores(); }
+    if (primera) { initIndicadores(); initCalendarioGeneral(); }
+    if (!actual) {
+      $('vista-lista').style.display = ''; renderLista();
+      if (listaVista === 'indicadores') renderIndicadores();
+      if (listaVista === 'calendario') renderCalendarioGeneral();
+    }
     return true;
   }
 
@@ -1519,17 +1524,101 @@
     }).join('');
   }
 
+  // ══════════════ Calendario de todas las parrillas ══════════════
+  // Las piezas de TODAS las empresas en un mes (la vista «Calendario» de una parrilla muestra solo la suya). El color de cada
+  // pieza es el de su empresa (clase sigla-*), el punto es su estado y el clic la abre en su parrilla. Solo consulta.
+  function initCalendarioGeneral() {
+    calMes = hoy.slice(0, 7) + '-01';
+    $('cg-mes').value = mesInput(calMes);
+    $('cg-empresa').innerHTML = opcionesEmpresas(true);
+    $('cg-canal').innerHTML = '<option value="">Todos</option>' + optsHtml(CAT.CANALES, '');
+    $('cg-estado').innerHTML = '<option value="">Todos</option>' + optsHtml(CAT.ESTADOS, '');
+  }
+  function moverMesCal(n) {
+    n = Number(n);
+    if (!n) calMes = hoy.slice(0, 7) + '-01';
+    else { var d = P.fecha(calMes); calMes = P.iso(new Date(d.getFullYear(), d.getMonth() + n, 1)); }
+    $('cg-mes').value = mesInput(calMes);
+    renderCalendarioGeneral();
+  }
+  function ordenEmpresa(s) { var i = CAT.EMPRESAS.indexOf(s); return i < 0 ? 99 : i; }
+  function renderCalendarioGeneral() {
+    if (!calMes) return;
+    var ini = calMes, fin = P.finDeMes(calMes);
+    var fe = $('cg-empresa').value, fc = $('cg-canal').value, fs = $('cg-estado').value, verDesc = $('cg-descartadas').checked;
+    var parById = {};
+    parrillas.forEach(function (p) { parById[p.id] = p; });
+    var lista = piezasTodas.filter(function (z) {
+      var p = parById[z.parrilla_id];
+      return p && z.fecha >= ini && z.fecha <= fin && (!fe || p.empresa === fe) && (!fc || z.canal === fc) &&
+        (fs ? z.estado === fs : (verDesc || z.estado !== 'descartada'));
+    });
+    lista.sort(function (a, b) {
+      var ha = hhmm(a.hora) || '99', hb = hhmm(b.hora) || '99';
+      if (ha !== hb) return ha < hb ? -1 : 1;
+      return ordenEmpresa(parById[a.parrilla_id].empresa) - ordenEmpresa(parById[b.parrilla_id].empresa) || a.id - b.id;
+    });
+    var porDia = {}, emps = {};
+    lista.forEach(function (z) { (porDia[z.fecha] = porDia[z.fecha] || []).push(z); emps[parById[z.parrilla_id].empresa] = true; });
+    var activas = lista.filter(function (z) { return z.estado !== 'descartada'; });
+    var nEmp = Object.keys(emps).length;
+    var pub = activas.filter(function (z) { return z.estado === 'publicada'; }).length;
+    var atr = activas.filter(atrasada).length;
+    var filtrado = fe || fc || fs;
+
+    function chip(z) {
+      var emp = parById[z.parrilla_id].empresa, desc = z.estado === 'descartada';
+      var tip = etiquetaEmpresa(emp) + ' · ' + P.etiqueta(CAT.CANALES, z.canal) + ' · ' + P.etiqueta(CAT.ESTADOS, z.estado) +
+        (z.hora ? ' · ' + hhmm(z.hora) : '') + (atrasada(z) ? ' · atrasada' : '') + ' — ' + z.tema;
+      return '<button class="pr-calg-chip sigla-' + esc(emp) + (desc ? ' descartada' : '') + (atrasada(z) ? ' atrasada' : '') + '" data-act="calg-pieza" data-id="' + z.id + '" title="' + esc(tip) + '">' +
+        '<i style="background:' + (CAT.ESTADO_COLOR[z.estado] || '#a0aec0') + '"></i>' + (fe ? '' : '<b>' + esc(etiquetaEmpresa(emp)) + '</b>') +
+        '<span>' + (z.hora ? esc(hhmm(z.hora)) + ' ' : '') + esc(z.tema) + '</span></button>';
+    }
+
+    var DOW = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+    var resTxt = !activas.length ? 'sin piezas' : activas.length + (activas.length === 1 ? ' pieza' : ' piezas') +
+      (fe ? '' : ' de ' + nEmp + (nEmp === 1 ? ' empresa' : ' empresas')) + ' · ' + pub + (pub === 1 ? ' publicada' : ' publicadas') +
+      (atr ? ' · <span class="pr-calg-atr">' + atr + (atr === 1 ? ' atrasada' : ' atrasadas') + '</span>' : '');
+    var html = '<div class="card"><div class="card-head"><h3>' + esc(P.mesTxt(calMes)) + ' <span class="pr-calg-res">· ' + resTxt + '</span></h3>' +
+      '<span class="ef-help">Clic en una pieza para abrirla en su parrilla.</span></div>' +
+      (lista.length ? '' : '<div class="pr-calg-vacio">No hay piezas en ' + esc(P.mesTxt(calMes)) + (filtrado ? ' con esos filtros' : '') + '.</div>') +
+      '<div class="pr-cal">' + DOW.map(function (d) { return '<div class="pr-cal-dow">' + d + '</div>'; }).join('');
+    P.semanasDelMes(calMes).forEach(function (s) {
+      for (var i = 0; i < 7; i++) {
+        var d = sumarDias(s.lunes, i), fuera = d < ini || d > fin, zs = porDia[d] || [];
+        html += '<div class="pr-cal-dia' + (fuera ? ' fuera' : '') + (d === hoy ? ' hoy' : '') + (zs.length ? '' : ' vacio') + '">' +
+          '<div class="pr-cal-num"><span class="pr-cal-dnom">' + esc(P.fechaCorta(d).split(' ')[0]) + ' </span>' + Number(d.slice(8)) + '</div>' +
+          zs.map(chip).join('') + '</div>';
+      }
+    });
+    var empLey = CAT.EMPRESAS.filter(function (e) { return emps[e]; });
+    html += '</div><div class="pr-cal-ley">' +
+      (empLey.length && !fe ? '<span class="pr-cal-ley-sep">Empresa:</span>' + empLey.map(function (e) { return '<span class="sigla-badge sigla-' + esc(e) + '">' + esc(etiquetaEmpresa(e)) + '</span>'; }).join('') : '') +
+      '<span class="pr-cal-ley-sep">Punto = estado:</span>' +
+      CAT.ESTADOS.map(function (e) { return '<span><b style="background:' + CAT.ESTADO_COLOR[e[0]] + '"></b>' + esc(e[1]) + '</span>'; }).join('') +
+      '<span class="pr-cal-ley-sep">Borde rojo = atrasada</span></div></div>';
+    $('cg-cuerpo').innerHTML = html;
+  }
+  async function abrirPiezaDeCalendario(id) {
+    var z = piezasTodas.filter(function (x) { return x.id === Number(id); })[0];
+    if (!z) { showToast('La pieza ya no existe', '#e74c3c'); return; }
+    await abrirParrilla(z.parrilla_id, true);
+    if (actual && actual.id === z.parrilla_id && piezaPorId(z.id)) abrirPieza(z.id);
+  }
+
   // ══════════════ Indicadores de cumplimiento ══════════════
   function mostrarListaVista(v) {
     listaVista = v;
     $('pl-parrillas').style.display = v === 'parrillas' ? '' : 'none';
     $('pl-indicadores').style.display = v === 'indicadores' ? '' : 'none';
+    $('pl-calendario').style.display = v === 'calendario' ? '' : 'none';
     [].forEach.call(document.querySelectorAll('[data-act="lista-vista"]'), function (b) {
       var on = b.getAttribute('data-id') === v;
       b.classList.toggle('active', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     if (v === 'indicadores') renderIndicadores();
+    if (v === 'calendario') renderCalendarioGeneral();
   }
   function initIndicadores() {
     $('ki-empresa').innerHTML = opcionesEmpresas(true);
@@ -1871,6 +1960,8 @@
     'importar-confirmar': importarConfirmar,
     'cerrar-modal': function (id) { MODAL.close(id || MODAL.top()); },
     'lista-vista': function (v) { mostrarListaVista(v); },
+    'calg-mes': function (n) { moverMesCal(n); },
+    'calg-pieza': function (id) { abrirPiezaDeCalendario(id); },
     'fichas-abrir': function (id) { abrirFichas(id); },
     'ficha-nueva': function () { abrirFormFicha(null); },
     'ficha-editar': function (id) { abrirFormFicha(id); },
@@ -1896,6 +1987,12 @@
   });
 
   ['f-empresa', 'f-anio', 'f-estado'].forEach(function (id) { $(id).addEventListener('change', renderLista); });
+  ['cg-empresa', 'cg-canal', 'cg-estado', 'cg-descartadas'].forEach(function (id) { $(id).addEventListener('change', renderCalendarioGeneral); });
+  $('cg-mes').addEventListener('change', function () {
+    if (!this.value) { this.value = mesInput(calMes); return; }
+    calMes = this.value + '-01';
+    renderCalendarioGeneral();
+  });
   ['z-f-canal', 'z-f-estado', 'z-f-resp'].forEach(function (id) { $(id).addEventListener('change', renderVista); });
   $('z-f-buscar').addEventListener('input', renderVista);
   $('p-empresa').addEventListener('change', function () { seccionPorEmpresa(); actualizarCopiar(); });

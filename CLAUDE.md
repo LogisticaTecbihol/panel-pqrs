@@ -726,6 +726,13 @@ indicadores) está más abajo, en «Parrillas · Fase 2».
   y tres vistas: **Por semanas** (tabla como el Excel, franja oscura por semana con su tema), **Calendario** del mes y **Historial**. El modal de la pieza tiene
   vista previa del copy (`**negrita**`, `*cursiva*`), «📋 Copiar texto» (sin asteriscos, para pegar en Instagram/Facebook), aviso de > 2.200 caracteres,
   «➕ Nuevo pilar…» que lo agrega a la parrilla, archivos, comentarios e historial de la pieza, Duplicar y Eliminar.
+- **Calendario de todas las parrillas** (pedido del usuario 2026-12-03, sin migración; pestaña «🗓️ Calendario» de la lista, entre «Parrillas» e «Indicadores»;
+  `parrillas.js`: `initCalendarioGeneral`, `renderCalendarioGeneral`, `abrirPiezaDeCalendario`; CSS `.pr-calg-*`): las piezas de TODAS las empresas de un mes en una
+  cuadrícula lunes–domingo (la vista «Calendario» de una parrilla muestra solo la suya). Cada pieza toma el color de su empresa (clase `sigla-*`: fondo y borde), lleva
+  la empresa, la hora si la tiene y el tema; el punto es su estado y el borde rojo, atrasada. Mes con ◀ ▶ / «Este mes», filtros de empresa, canal y estado, y
+  «Ver descartadas» (ocultas por defecto). Encabezado con piezas, empresas, publicadas y atrasadas del mes. El clic abre la pieza en su parrilla y «← Parrillas»
+  regresa al calendario en el mismo mes. Solo consulta (`calg-mes` y `calg-pieza` están en la lista blanca de `solo-lectura.js`); no crea piezas. Usa `piezasTodas`
+  (la consulta de la lista ahora trae también `tema` y `hora`). En el celular se ve como lista por día, sin los días vacíos.
 - **Importar desde Excel** (ExcelJS 4.4.0 de cdn.jsdelivr.net, cargado solo al importar/exportar): reconoce las columnas por su título (no por posición), el
   encabezado por las etiquetas «MARCA:», «SECCIÓN PERMANENTE:»…, las filas de semana y fechas como «Martes 11/08» o fechas de Excel. Deduce empresa (título /
   marca / nombre del archivo) y mes/año (el año en que coinciden los días de la semana escritos); el usuario los confirma. Canal y estado se mapean de texto
