@@ -84,6 +84,25 @@ var EMPRESAS_PARRILLAS = [
 var FECHA_CORTE_PANEL = '2026-01-01T00:00:00-05:00';
 var FECHA_CORTE_PANEL_TXT = '1 de enero de 2026';
 
+// Áreas de una PQRS: las 7 opciones de la pregunta «Área o servicio relacionado» del Google Form, con el código ASCII que se guarda
+// (CHECK de pqrs.area_relacionada y, desde la migración 0058, de pqrs.area_responsable). label = texto del Form; corto = tablas y filtros.
+var AREAS_PQRS = [
+  { value: 'Produccion', label: 'Producción', corto: 'Producción' },
+  { value: 'Servicio al cliente', label: 'Servicio al cliente', corto: 'Servicio al cliente' },
+  { value: 'Ventas', label: 'Ventas', corto: 'Ventas' },
+  { value: 'Estado del producto', label: 'Estado del producto', corto: 'Estado del producto' },
+  { value: 'Logistica', label: 'Logística (entregas, despachos y el personal de entrega)', corto: 'Logística' },
+  { value: 'Pos venta', label: 'Pos venta', corto: 'Pos venta' },
+  { value: 'Otro', label: 'Otro', corto: 'Otro' },
+];
+
+// Texto de un código de área (corto: true para tablas y filtros). Vacío si no hay área; el código tal cual si no se conoce.
+function etiquetaAreaPqrs(code, corto) {
+  if (!code) return '';
+  var a = AREAS_PQRS.filter(function (x) { return x.value === code; })[0];
+  return a ? (corto ? a.corto : a.label) : code;
+}
+
 // Texto corto de una empresa para chips y filtros: la sigla del holding o la etiqueta de las adicionales.
 function etiquetaEmpresa(sigla) {
   var e = EMPRESAS_EXTRA.concat(EMPRESAS_PARRILLAS).filter(function (x) { return x.sigla === sigla; })[0];

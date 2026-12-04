@@ -56,8 +56,9 @@
               </select>
             </div>
             <div>
-              <label class="ef-label">Responsable</label>
-              <select class="ef" id="g-responsable"><option value="">Sin asignar</option></select>
+              <label class="ef-label" for="g-responsable">Responsable</label>
+              <select class="ef" id="g-responsable" aria-describedby="g-responsable-ayuda"><option value="">Sin asignar</option></select>
+              <div class="ind-note" id="g-responsable-ayuda" style="margin-top:4px"></div>
             </div>
             <div>
               <label class="ef-label">Fecha límite</label>
@@ -134,8 +135,8 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <script src="../js/shared/supabase-client.js?v=20261203a"></script>
+  <script src="../js/shared/supabase-client.js?v=20261204a"></script>
   <script src="../js/panel/auth.js?v=20261021"></script>
-  <script src="../js/panel/detalle.js?v=20261201"></script>
+  <script src="../js/panel/detalle.js?v=20261204a"></script>
 </body>
 </html>

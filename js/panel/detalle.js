@@ -34,6 +34,15 @@
   });
   document.getElementById('gt-fecha').value = today();
 
+  // «Responsable» = área responsable (migración 0058): las mismas 7 opciones del Google Form, sin persona. Se llena una sola vez
+  // (cargar() se vuelve a llamar tras guardar y no debe repetir opciones).
+  var selResp = document.getElementById('g-responsable');
+  AREAS_PQRS.forEach(function (a) {
+    var opt = document.createElement('option');
+    opt.value = a.value; opt.textContent = a.label;
+    selResp.appendChild(opt);
+  });
+
   document.querySelectorAll('.auth-edit-only').forEach(function (e) {
     e.style.display = AUTH.canEdit() ? (e.dataset.display || 'inline-block') : 'none';
   });
@@ -64,18 +73,8 @@
       return;
     }
 
-    _usuarios = usuariosRes.data || [];
+    _usuarios = usuariosRes.data || [];   // equipo: lo usa el plan de la acción correctiva (responsable de cada acción)
     _row = rowRes.data;
-
-    // Lista a los activos, más al responsable actual aunque esté inactivo: sin su opción el selector quedaría
-    // en blanco y al guardar se desasignaría la PQRS sin que nadie lo pida.
-    var selResp = document.getElementById('g-responsable');
-    _usuarios.forEach(function (u) {
-      if (!u.activo && u.id !== _row.responsable_id) return;
-      var opt = document.createElement('option');
-      opt.value = u.id; opt.textContent = u.nombre + (u.activo ? '' : ' (inactivo)');
-      selResp.appendChild(opt);
-    });
 
     render();
     renderAdjuntos(adjRes.data || []);
@@ -128,15 +127,7 @@
   }
 
   var TIPO_OPCIONES = ['Petición', 'Queja', 'Reclamo', 'Sugerencia'].map(function (v) { return { value: v, label: v }; });
-  var AREA_OPCIONES = [
-    { value: 'Produccion', label: 'Producción' },
-    { value: 'Servicio al cliente', label: 'Servicio al cliente' },
-    { value: 'Ventas', label: 'Ventas' },
-    { value: 'Estado del producto', label: 'Estado del producto' },
-    { value: 'Logistica', label: 'Logística (entregas, despachos)' },
-    { value: 'Pos venta', label: 'Pos venta' },
-    { value: 'Otro', label: 'Otro' },
-  ];
+  var AREA_OPCIONES = AREAS_PQRS;   // supabase-client.js: las 7 áreas del Google Form
   var URGENCIA_OPCIONES = [
     { value: 'ALTO', label: 'Alto' },
     { value: 'MEDIO', label: 'Medio' },
@@ -162,7 +153,7 @@
       campo('Empresa', etiquetaEmpresa(_row.empresa_sigla)) +
       campo('Recibido', fmtDateTime(_row.creado_en)) +
       campoSelect('d-tipo_solicitud', 'Tipo de solicitud', _row.tipo_solicitud, TIPO_OPCIONES) +
-      campoSelect('d-area_relacionada', 'Área relacionada', _row.area_relacionada, AREA_OPCIONES) +
+      campoSelect('d-area_relacionada', 'Área relacionada', _row.area_relacionada, AREA_OPCIONES, etiquetaAreaPqrs(_row.area_relacionada)) +
       campoInput('d-fecha_evento', 'Fecha del evento', _row.fecha_evento, 'date') +
       campoInput('d-nombre_completo', 'Nombre completo', _row.nombre_completo) +
       campoInput('d-contacto', 'Contacto (correo/celular)', _row.contacto) +
@@ -176,7 +167,9 @@
       campoTextarea('d-comentarios_adicionales', 'Comentarios adicionales', _row.comentarios_adicionales);
 
     document.getElementById('g-estado').value = _row.estado;
-    document.getElementById('g-responsable').value = _row.responsable_id || '';
+    document.getElementById('g-responsable').value = _row.area_responsable || '';
+    document.getElementById('g-responsable-ayuda').textContent = 'Área que atiende la solicitud. El cliente indicó: ' +
+      (etiquetaAreaPqrs(_row.area_relacionada) || '—') + '.';
     document.getElementById('g-fecha-limite').value = _row.fecha_limite || '';
   }
 
@@ -602,11 +595,6 @@
     });
   }
 
-  function nombreUsuario(id) {
-    var u = _usuarios.filter(function (x) { return x.id === id; })[0];
-    return u ? u.nombre : '';
-  }
-
   var EVENTO_LABEL = {
     creacion: 'Solicitud recibida',
     cambio_estado: 'Cambio de estado',
@@ -627,7 +615,12 @@
       var detalleTxt = '';
       if (b.tipo_evento === 'nota' && b.detalle && b.detalle.texto) detalleTxt = escHtml(b.detalle.texto);
       if (b.tipo_evento === 'cambio_estado' && b.detalle) detalleTxt = escHtml(b.detalle.de || '') + ' &rarr; ' + escHtml(b.detalle.a || '');
-      if (b.tipo_evento === 'asignacion' && b.detalle) detalleTxt = 'Asignado a ' + escHtml(b.detalle.a_nombre || 'sin asignar');
+      if (b.tipo_evento === 'asignacion' && b.detalle) {
+        detalleTxt = b.detalle.campo === 'area_responsable'   // área responsable (migración 0058); si no, asignación a una persona (antes)
+          ? 'Área responsable: ' + (b.detalle.de ? escHtml(etiquetaAreaPqrs(b.detalle.de, true)) + ' &rarr; ' : '') +
+            escHtml(b.detalle.a ? etiquetaAreaPqrs(b.detalle.a, true) : 'sin asignar')
+          : 'Asignado a ' + escHtml(b.detalle.a_nombre || 'sin asignar');
+      }
       if (b.tipo_evento === 'adjunto_agregado' && b.detalle) detalleTxt = escHtml(b.detalle.nombre || '');
       if ((b.tipo_evento === 'gestion_registrada' || b.tipo_evento === 'gestion_eliminada') && b.detalle) {
         detalleTxt = escHtml(TIPO_GESTION[b.detalle.tipo] || b.detalle.tipo || '') +
@@ -660,19 +653,16 @@
           'Hazlo en la sección «Análisis y acción correctiva».\n\n¿Guardar el cambio de estado de todos modos?')) return;
     }
 
-    var cambios = { estado: nuevoEstado, responsable_id: nuevoResp, fecha_limite: nuevaFecha };
+    // El área responsable solo viaja si cambió. Su evento en la bitácora lo escribe el servidor (trigger de la migración 0058).
+    var cambios = { estado: nuevoEstado, fecha_limite: nuevaFecha };
+    if (nuevoResp !== (_row.area_responsable || null)) cambios.area_responsable = nuevoResp;
     var res = await _sb.from('pqrs').update(cambios).eq('id', pqrsId);
-    if (res.error) { showToast('Error al guardar: ' + res.error.message, '#e74c3c'); return; }
+    if (res.error) { showToast('Error al guardar: ' + errMsg(res.error), '#e74c3c'); return; }
 
     var profile = AUTH.getProfile();
-    var eventos = [];
     if (nuevoEstado !== _row.estado) {
-      eventos.push({ pqrs_id: pqrsId, tipo_evento: 'cambio_estado', usuario_id: profile.id, usuario_nombre: profile.nombre || profile.email, detalle: { de: _row.estado, a: nuevoEstado } });
+      await _sb.from('pqrs_bitacora').insert({ pqrs_id: pqrsId, tipo_evento: 'cambio_estado', usuario_id: profile.id, usuario_nombre: profile.nombre || profile.email, detalle: { de: _row.estado, a: nuevoEstado } });
     }
-    if (nuevoResp !== (_row.responsable_id || null)) {
-      eventos.push({ pqrs_id: pqrsId, tipo_evento: 'asignacion', usuario_id: profile.id, usuario_nombre: profile.nombre || profile.email, detalle: { a: nuevoResp, a_nombre: nombreUsuario(nuevoResp) } });
-    }
-    if (eventos.length) await _sb.from('pqrs_bitacora').insert(eventos);
 
     showToast('Cambios guardados');
     cargar();

@@ -2,7 +2,7 @@
   await AUTH.authReady;
 
   var _all = [];
-  var _usuarios = [];
+  var SIN_AREA = '__sin';   // valor del filtro «Sin asignar»
 
   var ESTADO_BADGE = { 'Nuevo': 'b-nuevo', 'En proceso': 'b-proceso', 'Resuelto': 'b-resuelto', 'Cerrado': 'b-cerrado' };
   var URGENCIA_BADGE = { 'ALTO': 'b-alerta', 'MEDIO': 'b-medio', 'BAJA': 'b-baja' };
@@ -13,26 +13,12 @@
   var _sortDir = 'desc';
 
   async function cargar() {
-    // Directorio por RPC (migración 0030): usuarios_pqrs solo deja leer la propia fila a quien no es admin,
-    // y leerla directo dejaba en blanco el nombre de los demás responsables.
-    var [usuariosRes, pqrsRes] = await Promise.all([
-      _sb.rpc('list_equipo_pqrs'),
-      // Solo las PQRS creadas desde FECHA_CORTE_PANEL (1-ene-2026; supabase-client.js). Las anteriores no salen en la lista ni en los conteos.
-      _sb.from('pqrs').select('*').gte('creado_en', FECHA_CORTE_PANEL).order('creado_en', { ascending: false }),
-    ]);
+    // Solo las PQRS creadas desde FECHA_CORTE_PANEL (1-ene-2026; supabase-client.js). Las anteriores no salen en la lista ni en los conteos.
+    var pqrsRes = await _sb.from('pqrs').select('*').gte('creado_en', FECHA_CORTE_PANEL).order('creado_en', { ascending: false });
 
     if (pqrsRes.error) { showToast('Error al cargar PQRS: ' + pqrsRes.error.message, '#e74c3c'); return; }
 
-    _usuarios = usuariosRes.data || [];
     _all = pqrsRes.data || [];
-
-    // El filtro lista a los activos; los inactivos quedan en _usuarios solo para resolver nombres.
-    var selResp = document.getElementById('f-responsable');
-    _usuarios.filter(function (u) { return u.activo; }).forEach(function (u) {
-      var opt = document.createElement('option');
-      opt.value = u.id; opt.textContent = u.nombre;
-      selResp.appendChild(opt);
-    });
 
     var params = new URLSearchParams(location.search);
     var folio = params.get('folio');
@@ -41,10 +27,18 @@
     render();
   }
 
-  function nombreResponsable(id) {
-    var u = _usuarios.filter(function (x) { return x.id === id; })[0];
-    return u ? u.nombre : '';
-  }
+  // «Responsable» = área responsable (migración 0058), no una persona.
+  function nombreResponsable(r) { return etiquetaAreaPqrs(r.area_responsable, true); }
+
+  // Filtro Responsable: las 7 áreas del Google Form + «Sin asignar».
+  (function () {
+    var selResp = document.getElementById('f-responsable');
+    AREAS_PQRS.concat([{ value: SIN_AREA, corto: 'Sin asignar' }]).forEach(function (a) {
+      var opt = document.createElement('option');
+      opt.value = a.value; opt.textContent = a.corto;
+      selResp.appendChild(opt);
+    });
+  })();
 
   function filtrar() {
     var fe = document.getElementById('f-empresa').value;
@@ -61,7 +55,7 @@
       if (fa && r.area_relacionada !== fa) return false;
       if (fs && r.estado !== fs) return false;
       if (fu && r.urgencia !== fu) return false;
-      if (fr && r.responsable_id !== fr) return false;
+      if (fr && (fr === SIN_AREA ? !!r.area_responsable : r.area_responsable !== fr)) return false;
       if (fb) {
         var hay = (r.folio + ' ' + r.contacto + ' ' + (r.nombre_completo || '') + ' ' + r.descripcion).toLowerCase();
         if (hay.indexOf(fb) === -1) return false;
@@ -77,7 +71,7 @@
       var va, vb;
       if (key === 'urgencia') { va = URGENCIA_RANK[a.urgencia] || 0; vb = URGENCIA_RANK[b.urgencia] || 0; }
       else if (key === 'estado') { va = ESTADO_RANK[a.estado] || 0; vb = ESTADO_RANK[b.estado] || 0; }
-      else if (key === 'responsable') { va = nombreResponsable(a.responsable_id).toLowerCase(); vb = nombreResponsable(b.responsable_id).toLowerCase(); }
+      else if (key === 'responsable') { va = nombreResponsable(a).toLowerCase(); vb = nombreResponsable(b).toLowerCase(); }
       else if (key === 'creado_en') { va = new Date(a.creado_en).getTime(); vb = new Date(b.creado_en).getTime(); }
       else { va = (a[key] || '').toString().toLowerCase(); vb = (b[key] || '').toString().toLowerCase(); }
       if (va < vb) return -1 * dir;
@@ -114,11 +108,11 @@
         '<td><span class="sigla-badge sigla-' + r.empresa_sigla + '">' + escHtml(etiquetaEmpresa(r.empresa_sigla)) + '</span></td>' +
         '<td>' + escHtml(r.nombre_completo || '') + '</td>' +
         '<td>' + escHtml(r.tipo_solicitud) + '</td>' +
-        '<td>' + escHtml(r.area_relacionada) + '</td>' +
+        '<td>' + escHtml(etiquetaAreaPqrs(r.area_relacionada, true)) + '</td>' +
         '<td>' + escHtml(r.producto_lote || '') + '</td>' +
         '<td><span class="badge ' + (URGENCIA_BADGE[r.urgencia] || '') + '">' + r.urgencia + '</span></td>' +
         '<td><span class="badge ' + (ESTADO_BADGE[r.estado] || '') + '">' + escHtml(r.estado) + '</span></td>' +
-        '<td>' + escHtml(nombreResponsable(r.responsable_id)) + '</td>' +
+        '<td>' + escHtml(nombreResponsable(r)) + '</td>' +
         '<td>' + fmtDate(r.creado_en) + '</td>' +
         '<td><a class="btn-ver" href="detalle.html?id=' + r.id + '">Ver</a></td>' +
         '</tr>';

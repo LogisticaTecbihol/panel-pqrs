@@ -156,6 +156,32 @@ como responsable de alguna PQRS aunque ya no tenga acceso. Los inactivos vienen 
 listan solo a los activos, y el selector del detalle conserva al responsable actual con la marca «(inactivo)». Cambio visible
 para el admin: su lista de responsables ya no incluye a quien no tiene acceso a PQRS (hoy Mercadeo/SST sin el módulo), que de
 todas formas no podría abrir la PQRS que se le asignara. `anon` no puede ejecutarlo. Sin cambios de policies.
+**Desde la migración 0058 el Responsable de la PQRS ya no es una persona** (ver la sección siguiente): el dashboard ya no llama a
+`list_equipo_pqrs()`; el detalle sí, solo para el responsable de cada acción del plan de la acción correctiva.
+
+### Responsable = área responsable (migración 0058, aplicada el 2026-12-04)
+
+Pedido del usuario: en «Gestión interna» del detalle, el campo **Responsable** ofrece las mismas opciones que la pregunta «Área o servicio
+relacionado» del Google Form (Producción, Servicio al cliente, Ventas, Estado del producto, Logística (entregas, despachos y el personal de
+entrega), Pos venta, Otro), en vez de una persona. Decisiones del usuario: **reemplaza** a la persona (no se suman los dos) y **empieza vacío**
+(«Sin asignar»; lo elige el equipo, no se copia el área que eligió el cliente).
+- **BD**: columna `pqrs.area_responsable` (NULL = sin asignar) con CHECK de los mismos 7 códigos ASCII de `area_relacionada`. Escriben
+  admin/gestor (policy `pqrs_update` de siempre; `guard_pqrs_datos_remitente` no la protege). `responsable_id` sigue en la BD sin uso en la
+  interfaz (al aplicarla ninguna PQRS tenía persona asignada ni había eventos de asignación).
+- **Bitácora del servidor**: `trg_pqrs_area_responsable_bitacora` (AFTER UPDATE OF area_responsable, SECURITY DEFINER, sin EXECUTE para
+  `authenticated`/`anon`) deja `asignacion` con `detalle = {campo: 'area_responsable', de, a}` a nombre de quien cambió («Sistema» sin sesión).
+  El navegador ya no inserta el evento de asignación (sí sigue insertando `cambio_estado`). `detalle.js` dibuja «Área responsable: X → Y» y
+  conserva el texto viejo («Asignado a <persona>») para eventos anteriores.
+- **Interfaz**: la lista vive en `AREAS_PQRS` de `supabase-client.js` (`value` = código, `label` = texto del Form, `corto` = tablas y
+  filtros) con `etiquetaAreaPqrs(code, corto)`; la usan el selector de Responsable, el de «Área relacionada» (admin) y su texto para los
+  demás. Bajo el selector: «El cliente indicó: <área relacionada>». Solo viaja `area_responsable` si cambió. El Dashboard muestra el área
+  en la columna Responsable (y la etiqueta con tilde en la columna Área), y el filtro Responsable tiene las 7 áreas + «Sin asignar».
+  Las opciones del Responsable se agregan una sola vez (antes `cargar()` las volvía a agregar tras cada guardado y quedaban repetidas).
+- Probado en SQL en una transacción revertida (gestor asigna y quita con evento a su nombre; valor inválido → 23514; mismo valor y otra
+  columna sin evento; lector lee pero no escribe; Mercadeo sin el módulo no escribe; admin asigna; sin sesión → «Sistema»; `authenticated` no
+  ejecuta la función) y la interfaz con un arnés de navegador y un Supabase simulado (opciones del Form, guardar, cambiar, quitar, cambio de
+  estado sin reenviar el área, error del servidor, lector en solo lectura, evento viejo de persona, Dashboard: columna, filtro con «Sin
+  asignar» y orden). Tras aplicarla: columna y trigger creados, sin advertencias nuevas del asesor de seguridad. **No probado con una sesión real.**
 
 ### Registro de gestión (migración 0039)
 
