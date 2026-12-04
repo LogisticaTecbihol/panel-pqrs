@@ -74,20 +74,31 @@ Panel interno del holding con dos áreas:
   `CHIA_ABAGO` (migración 0046, ver «Chía Abagó en PQRS»); Mercadeo la trata como empresa adicional (0032). `POLINIZANDO` existe solo en
   Parrillas y en las tareas del Tablero que nacen de sus piezas (migración 0055, ver «Parrillas · empresa Polinizando»).
 
-## Corte de fecha: Dashboard de PQRS y Tablero desde el 1-ene-2026 (sin migración, 2026-12-03)
+## Corte de fecha: Dashboard de PQRS, Tablero y Encuestas desde el 1-ene-2026 (sin migración, 2026-12-03 / Encuestas 2026-12-04)
 
-Pedido del usuario: el Dashboard de PQRS (`dashboard.html`) y el Tablero de Mercadeo (`mercadeo.html`) solo muestran los registros
-CREADOS (`creado_en`) desde el 1 de enero de 2026, medianoche de Colombia. La fecha vive en UN solo lugar: `FECHA_CORTE_PANEL`
+Pedido del usuario: el Dashboard de PQRS (`dashboard.html`), el Tablero de Mercadeo (`mercadeo.html`) y Encuestas (`encuestas.html`, sus dos
+pestañas; pedido del 2026-12-04) solo muestran los registros CREADOS (`creado_en`) desde el 1 de enero de 2026, medianoche de Colombia. La fecha vive en UN solo lugar: `FECHA_CORTE_PANEL`
 (`'2026-01-01T00:00:00-05:00'`) y `FECHA_CORTE_PANEL_TXT` en `supabase-client.js`; para moverla, cambiar esas dos constantes y subir la
 versión de `supabase-client.js` en todas las páginas.
 - **Es un filtro de la consulta** (`.gte('creado_en', FECHA_CORTE_PANEL)`), no de la BD ni de la RLS: lo anterior sigue en la base. En
   `dashboard.js` aplica a la lista y a las tarjetas de conteo; en `mercadeo.js` a las tareas y a las solicitudes de evento de la columna
   «Por aprobar». Las páginas lo dicen: «N de M · desde el 1 de enero de 2026» (Dashboard) y «Tareas creadas desde el 1 de enero de 2026»
   (`#kb-corte`, barra del Tablero).
-- **No aplica** en el detalle de una PQRS (`detalle.html?id=` sigue abriendo una anterior por su enlace), ni en Encuestas, Indicadores,
+- **Encuestas** (`encuestas.js`, constante `CORTE` = el día de `FECHA_CORTE_PANEL`): la consulta de `fetchAll` lleva el `.gte`, así que
+  Respuestas, Indicadores y el modal Editar del admin solo conocen las respuestas desde el corte. El contador dice «N de M · desde el 1 de
+  enero de 2026» y el periodo de Indicadores «todo, desde el …». Además: Desde/Hasta tienen `min` en el corte; los periodos rápidos que
+  empezarían antes («Últimos 12 meses») arrancan en el corte; el botón «Todo el histórico» pasó a «Todo»; **no hay comparativo** si el periodo
+  anterior de igual duración empieza antes del corte (saldría contra cero: hoy pasa con «Año en curso» y «Últimos 12 meses») y el aviso del
+  periodo lo explica; la gráfica mensual no dibuja meses anteriores al corte (mostraría «—» como si no hubiera respuestas) y la nota lo dice;
+  las definiciones de la página lo explican (spans `.def-corte`, llenados desde `FECHA_CORTE_PANEL_TXT`).
+- **No aplica** en el detalle de una PQRS (`detalle.html?id=` sigue abriendo una anterior por su enlace), ni en Indicadores,
   CRM, Eventos ni Parrillas. Un enlace `mercadeo.html?tarea=<id>` a una tarea anterior no abre nada (no hay ninguna hoy).
 - Al aplicarlo: PQRS 29 de 44 visibles (las 15 ocultas, de sep–dic 2025, estaban todas Cerradas); Tablero sin cambios (la tarea más
-  antigua es del 15-oct-2026).
+  antigua es del 15-oct-2026). Encuestas (2026-12-04): 35 de 51 visibles (las 16 ocultas son del 30-sep al 24-nov de 2025; la primera de 2026
+  es del 1-jun-2026).
+- Encuestas probado con un arnés de navegador y un Supabase simulado (borde 31-dic-2025 23:59:59 / 1-ene-2026 00:00 de Colombia, filtro
+  enviado en la consulta, los cuatro periodos rápidos, Desde anterior al corte, comparativo con y sin periodo anterior válido, solo Hasta,
+  gráfica mensual recortada, editar una respuesta). **No probado con una sesión real.**
 - Probado con un arnés de navegador y un Supabase simulado (borde 31-dic-2025 23:59:59 y 1-ene-2026 00:00 de Colombia, conteos, tarea y
   solicitud de evento de 2025 ocultas, escritorio y móvil). **No probado con una sesión real.**
 
@@ -974,7 +985,7 @@ Correspondencia aprobada, **solo hacia adelante**: tarea Confirmada o En producc
 ## Encuestas > pestaña Indicadores
 
 `panel/encuestas.html` + `js/panel/encuestas.js` tienen dos pestañas (Respuestas / Indicadores; `#indicadores` abre la segunda).
-Sin migración ni escritura: solo lee `encuestas_satisfaccion` (con `fetchAll`) y calcula en el cliente. Los filtros Empresa / Desde /
+Sin migración ni escritura: solo lee `encuestas_satisfaccion` (con `fetchAll`, desde el 1-ene-2026: ver «Corte de fecha») y calcula en el cliente. Los filtros Empresa / Desde /
 Hasta son compartidos por las dos pestañas y filtran por fecha LOCAL (`_f`). Definiciones: satisfecho = 4 o 5 (CSAT), insatisfecho = 1 o 2;
 semáforo del promedio contra la meta 4,5 (ámbar desde 4,0), constantes `META` / `META_MEDIA` / `MIN_N` al inicio del JS. El comparativo
 con el periodo anterior de igual duración solo existe si hay Desde y Hasta. Secciones: KPIs, tendencia mensual (12 meses, solo respeta

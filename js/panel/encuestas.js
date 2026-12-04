@@ -48,6 +48,9 @@
   var CLS_TXT = { ok: 'ind-ok', med: 'ind-med', bajo: 'ind-malo', '': '' };
   var CLS_TILE = { ok: 'entregado', med: 'recibido', bajo: 'alerta', '': 'info' };
   var COLOR_ESTRELLA = ['#c0392b', '#e67e22', '#cbd5e0', '#68a77a', '#15803d'];   // calificación 1 → 5
+  // Solo se muestran las respuestas recibidas desde FECHA_CORTE_PANEL (1-ene-2026, medianoche de Colombia; supabase-client.js).
+  // Las anteriores siguen en la BD. CORTE = ese día como 'YYYY-MM-DD', para los campos de fecha y el periodo anterior.
+  var CORTE = FECHA_CORTE_PANEL.slice(0, 10);
 
   function $(id) { return document.getElementById(id); }
   function esc(v) { return escHtml(v === null || v === undefined ? '' : String(v)); }
@@ -86,7 +89,8 @@
 
   // ══════════════ Carga ══════════════
   async function cargar() {
-    var res = await fetchAll('encuestas_satisfaccion', '*', 'id');   // fetchAll: PostgREST corta en 1000 filas sin avisar
+    // fetchAll: PostgREST corta en 1000 filas sin avisar. Solo las recibidas desde la fecha de corte.
+    var res = await fetchAll('encuestas_satisfaccion', '*', 'id', function (q) { return q.gte('creado_en', FECHA_CORTE_PANEL); });
     if (res.error) { showToast('Error al cargar encuestas: ' + res.error.message, '#e74c3c'); return; }
     _all = (res.data || []).sort(function (a, b) { return new Date(b.creado_en) - new Date(a.creado_en); });
     _all.forEach(function (r) { r._f = fechaLocal(r.creado_en); });   // misma fecha local que muestra la tabla
@@ -110,7 +114,8 @@
     if (k === '90d') { d = addDias(h0, -89); h = h0; }
     else if (k === '12m') { d = addDias(h0, -364); h = h0; }
     else if (k === 'anio') { d = h0.slice(0, 4) + '-01-01'; h = h0; }
-    $('f-desde').value = d; $('f-hasta').value = h;   // 'todo': sin fechas
+    if (d && d < CORTE) d = CORTE;   // antes del corte no hay respuestas: el periodo arranca en el corte
+    $('f-desde').value = d; $('f-hasta').value = h;   // 'todo': sin fechas (= todo desde el corte)
     render();
   }
 
@@ -156,7 +161,7 @@
     }).join('');
     $('kpi-row').innerHTML = kpiHtml;
 
-    $('count-tag').textContent = rows.length + ' de ' + _all.length;
+    $('count-tag').textContent = rows.length + ' de ' + _all.length + ' · desde el ' + FECHA_CORTE_PANEL_TXT;
     $('empty-msg').style.display = rows.length ? 'none' : '';
 
     $('tbody').innerHTML = rows.map(function (r) {
@@ -373,10 +378,15 @@
   }
 
   // Promedio mensual de la satisfacción general, 12 meses hasta el mes de "Hasta" (o el actual). Escala 1–5 (la base de la barra es 1).
+  // Los meses anteriores al corte no se dibujan: sin barra parecería que no hubo respuestas, y sí las hubo (no se muestran).
   function cardTendencia(baseEmp, hasta) {
     var ref = hasta || today();
-    var y = Number(ref.slice(0, 4)), m = Number(ref.slice(5, 7)), meses = [], acc = {};
-    for (var i = 11; i >= 0; i--) { var dt = new Date(y, m - 1 - i, 1); meses.push(dt.getFullYear() + '-' + pad2(dt.getMonth() + 1)); }
+    var y = Number(ref.slice(0, 4)), m = Number(ref.slice(5, 7)), meses = [], acc = {}, recortado = false;
+    for (var i = 11; i >= 0; i--) {
+      var dt = new Date(y, m - 1 - i, 1), k = dt.getFullYear() + '-' + pad2(dt.getMonth() + 1);
+      if (k < CORTE.slice(0, 7)) { recortado = true; continue; }
+      meses.push(k);
+    }
     baseEmp.forEach(function (r) { var k = r._f.slice(0, 7); (acc[k] = acc[k] || []).push(r[GENERAL]); });
     function barra(vals) {
       if (!vals) return '<div class="ind-trend-bar uno" style="height:0;min-height:0"></div>';
@@ -393,8 +403,10 @@
             esc(MESES[Number(k.slice(5, 7)) - 1] + ' ' + k.slice(2, 4)) + '<br><small>' + (v ? 'n=' + v.length : '—') + '</small></div></div>';
         }).join('') + '</div>'
       : '<div class="mk-sin">Sin respuestas en estos meses.</div>';
-    return card('Satisfacción general por mes', cuerpo, { full: true, sub: '12 meses hasta ' + (hasta ? 'la fecha “Hasta”' : 'hoy'),
-      nota: 'Promedio mensual de la pregunta de satisfacción general (escala 1–5). Debajo de cada mes, el número de respuestas. No depende del rango de fechas, solo del filtro de empresa.' });
+    return card('Satisfacción general por mes', cuerpo, { full: true,
+      sub: fmtN(meses.length) + (meses.length === 1 ? ' mes' : ' meses') + ' hasta ' + (hasta ? 'la fecha “Hasta”' : 'hoy'),
+      nota: 'Promedio mensual de la pregunta de satisfacción general (escala 1–5). Debajo de cada mes, el número de respuestas. No depende del rango de fechas, solo del filtro de empresa.' +
+        (recortado ? ' Muestra hasta 12 meses, sin los anteriores al ' + FECHA_CORTE_PANEL_TXT + '.' : '') });
   }
 
   function cardDistribucion(cur) {
@@ -469,17 +481,25 @@
       return;
     }
     var rows = enPeriodo(baseEmp, d, h);
-    hayPrev = !!(d && h);
-    var prevRows = [], pD = '', pH = '', dias = 0;
-    if (hayPrev) {
+    // El periodo anterior solo se compara si empieza en el corte o después: antes del corte no hay respuestas cargadas y
+    // la comparación saldría contra cero.
+    var hayRango = !!(d && h), prevRows = [], pD = '', pH = '', dias = 0;
+    hayPrev = false;
+    if (hayRango) {
       dias = diasEntre(d, h) + 1;
       pH = addDias(d, -1); pD = addDias(d, -dias);
-      prevRows = enPeriodo(baseEmp, pD, pH);
+      hayPrev = pD >= CORTE;
+      if (hayPrev) prevRows = enPeriodo(baseEmp, pD, pH);
     }
-    var txt = (d || h) ? 'Periodo: ' + (d ? fmtDateOnly(d) : 'desde el inicio') + ' – ' + (h ? fmtDateOnly(h) : 'hoy') : 'Periodo: todo el histórico';
+    var txt = (d || h)
+      ? 'Periodo: ' + (d ? fmtDateOnly(d) : 'desde el ' + FECHA_CORTE_PANEL_TXT) + ' – ' + (h ? fmtDateOnly(h) : 'hoy')
+      : 'Periodo: todo, desde el ' + FECHA_CORTE_PANEL_TXT;
     txt += hayPrev
       ? ' (' + dias + (dias === 1 ? ' día' : ' días') + ') · comparado con ' + fmtDateOnly(pD) + ' – ' + fmtDateOnly(pH) + ' (' + fmtN(prevRows.length) + ' respuestas)'
-      : ' · sin comparativo: elige “Desde” y “Hasta” para compararlo con el periodo anterior';
+      : hayRango
+        ? ' (' + dias + (dias === 1 ? ' día' : ' días') + ') · sin comparativo: el periodo anterior de igual duración (' + fmtDateOnly(pD) + ' – ' + fmtDateOnly(pH) +
+          ') empieza antes del ' + FECHA_CORTE_PANEL_TXT + ', fecha desde la que se muestran las respuestas'
+        : ' · sin comparativo: elige “Desde” y “Hasta” para compararlo con el periodo anterior';
     aviso.textContent = txt + ' · ' + fmtN(rows.length) + ' de ' + fmtN(_all.length) + ' respuestas con los filtros actuales';
 
     if (!rows.length) { $('ind-vacio').style.display = ''; $('ind-contenido').style.display = 'none'; return; }
@@ -525,6 +545,11 @@
     ['f-empresa', 'f-desde', 'f-hasta'].forEach(function (id) { $(id).value = ''; });
     render();
   });
+
+  // Fecha de corte en los filtros y en las definiciones (el texto vive en supabase-client.js).
+  $('f-desde').min = CORTE; $('f-hasta').min = CORTE;
+  $('preset-todo').title = 'Todas las respuestas desde el ' + FECHA_CORTE_PANEL_TXT;
+  document.querySelectorAll('.def-corte').forEach(function (el) { el.textContent = FECHA_CORTE_PANEL_TXT; });
 
   mostrarTab();
   cargar();

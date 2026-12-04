@@ -78,9 +78,9 @@ var EMPRESAS_PARRILLAS = [
   { sigla: 'POLINIZANDO', nombre: 'Polinizando', etiqueta: 'POLINIZANDO' },
 ];
 
-// Fecha de corte del Dashboard de PQRS y del Tablero de Mercadeo (pedido del usuario 2026-12-03): solo se muestran los registros
-// CREADOS (creado_en) desde el 1 de enero de 2026, medianoche de Colombia (UTC-5). Es un filtro de la consulta de esas dos páginas, no
-// de la BD: el detalle de una PQRS anterior sigue abriendo por su enlace, y Encuestas, Indicadores, CRM, Eventos y Parrillas no lo aplican.
+// Fecha de corte del Dashboard de PQRS, el Tablero de Mercadeo (pedido del usuario 2026-12-03) y Encuestas (2026-12-04): solo se
+// muestran los registros CREADOS (creado_en) desde el 1 de enero de 2026, medianoche de Colombia (UTC-5). Es un filtro de la consulta de
+// esas páginas, no de la BD: el detalle de una PQRS anterior sigue abriendo por su enlace, e Indicadores, CRM, Eventos y Parrillas no lo aplican.
 var FECHA_CORTE_PANEL = '2026-01-01T00:00:00-05:00';
 var FECHA_CORTE_PANEL_TXT = '1 de enero de 2026';
 

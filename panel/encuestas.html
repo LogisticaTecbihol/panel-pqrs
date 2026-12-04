@@ -44,7 +44,7 @@
         <button type="button" data-act="preset" data-id="90d">Últimos 90 días</button>
         <button type="button" data-act="preset" data-id="12m">Últimos 12 meses</button>
         <button type="button" data-act="preset" data-id="anio">Año en curso</button>
-        <button type="button" data-act="preset" data-id="todo">Todo el histórico</button>
+        <button type="button" data-act="preset" data-id="todo" id="preset-todo">Todo</button>
       </div>
       <button class="btn-clear-filters" id="btn-clear-filters">Limpiar filtros</button>
     </div>
@@ -94,11 +94,12 @@
         <details class="ind-defs">
           <summary>¿Cómo se calcula cada indicador?</summary>
           <ul>
+            <li><strong>Respuestas incluidas</strong>: solo las recibidas desde el <span class="def-corte">1 de enero de 2026</span>, en las dos pestañas. Las anteriores siguen guardadas, pero no se muestran ni cuentan en ningún indicador.</li>
             <li><strong>Calificaciones</strong>: cada pregunta se responde de 1 a 5. <strong>Promedio</strong>: media de esas calificaciones. El color compara contra la meta: verde si es ≥ 4,5, ámbar entre 4,0 y 4,5, rojo si es menor a 4,0.</li>
             <li><strong>Satisfechos</strong>: % de respuestas con calificación 4 o 5 (estándar CSAT). <strong>Insatisfechos</strong>: % con calificación 1 o 2. El 3 cuenta como neutro.</li>
             <li><strong>Dimensión más fuerte / más débil</strong>: la de mayor y menor promedio entre las cinco preguntas específicas (producto, asesor técnico, logística, tiempos y precio); “satisfacción general” no entra en la comparación.</li>
             <li><strong>Filtros</strong>: la empresa y las fechas aplican a todos los indicadores, salvo la gráfica mensual, que no depende de las fechas (solo de la empresa).</li>
-            <li><strong>Comparativo</strong>: solo aparece cuando eliges “Desde” y “Hasta”; se compara con el periodo inmediatamente anterior de igual duración.</li>
+            <li><strong>Comparativo</strong>: solo aparece cuando eliges “Desde” y “Hasta”; se compara con el periodo inmediatamente anterior de igual duración. Si ese periodo anterior empieza antes del <span class="def-corte">1 de enero de 2026</span>, no hay comparativo (no hay respuestas cargadas con qué comparar).</li>
             <li><strong>Segmentos</strong>: empresa, canal de adquisición, asesor y municipio. Asesores y municipios se agrupan sin distinguir mayúsculas ni tildes. Un segmento con menos de 5 respuestas se ve en gris: su promedio es poco representativo.</li>
             <li><strong>Alertas</strong>: respuestas con calificación 1 o 2 en cualquiera de las seis preguntas, de la más reciente a la más antigua.</li>
           </ul>
@@ -147,6 +148,6 @@
   <script src="../js/shared/supabase-client.js?v=20261203a"></script>
   <script src="../js/shared/modal.js?v=20261006"></script>
   <script src="../js/panel/auth.js?v=20261021"></script>
-  <script src="../js/panel/encuestas.js?v=20261201"></script>
+  <script src="../js/panel/encuestas.js?v=20261204a"></script>
 </body>
 </html>
