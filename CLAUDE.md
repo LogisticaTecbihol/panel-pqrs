@@ -1076,8 +1076,8 @@ de los Indicadores de Mercadeo (más `.enc-*`) y el CSS de `.mk-tabs`.
 
 ### Edición de respuestas (solo admin, migración 0027)
 
-Antes la tabla era inmutable. Ahora un ADMIN puede corregir desde la pestaña Respuestas (botón "✏️ Editar" + modal) empresa, municipio,
-asesor, canal (y su texto "Otro") y comentarios. Las 6 calificaciones y `creado_en` NO se editan: lo impide el trigger
+Antes la tabla era inmutable. Ahora un ADMIN puede corregir desde la pestaña Respuestas (botón "✏️ Editar" + modal) empresa, nombre o razón
+social del cliente (0060), municipio, asesor, canal (y su texto "Otro") y comentarios. Las 6 calificaciones y `creado_en` NO se editan: lo impide el trigger
 `trg_encuestas_satisfaccion_edicion` con un RAISE, aunque la policy lo dejara pasar. La policy `encuestas_satisfaccion_update` es solo
 `get_user_role_pqrs() = 'admin'`; el botón solo se dibuja con `AUTH.isAdmin()` (UX), la seguridad es la BD. El trigger sella
 `modificado_por` / `modificado_por_nombre` / `modificado_en` (el navegador no los puede falsificar), normaliza espacios solo en lo que
@@ -1091,7 +1091,26 @@ los indicadores usan los valores corregidos. Dos admins editando a la vez: gana 
 se hace con un UPDATE que también fija `modificado_por = NULL`, `modificado_por_nombre` (quién la pidió y por qué) y `modificado_en = now()`, más una fila en
 `encuestas_satisfaccion_historial` con `cambios = {"<campo>": {"antes": x, "despues": y}}` (el modal solo entiende ese formato: el motivo va en el nombre). Así sale
 el chip «✏️ Editada» y el historial. Hecho una vez, el 2026-12-11: respuesta **#53** (Chía Abagó, 9-dic-2026), «Atención asesor técnico» 1 → 5, pedido por
-Operaciones porque el texto de las opciones de esa pregunta estaba mal en el Form (el cliente quiso poner 5).
+Operaciones porque el texto de las opciones de esa pregunta estaba mal en el Form (el cliente quiso poner 5). Desde 0060 el historial del modal nombra las
+calificaciones con su etiqueta («Atención asesor técnico: 1 → 5»; antes salía el nombre de la columna).
+
+### Nombre o razón social del cliente (migración 0060, aplicada el 2026-12-11; `ingest-formulario` v9)
+
+Pedido del usuario: el Form de Chía Abagó tiene una pregunta nueva en la rama de la Encuesta, «Nombre Completo o Razón Social», y el panel no la mostraba.
+- **BD**: `encuestas_satisfaccion.nombre_completo` (opcional, 1–200, CHECK `encuestas_satisfaccion_nombre_completo_check`). `encuestas_satisfaccion_edicion()`
+  reescrita desde su definición vigente: el admin la corrige desde «Editar» (espacios colapsados, vacío = NULL, máximo 200) y queda en el historial. Las
+  respuestas anteriores quedan en NULL.
+- **Apps Script** (`ingest-template.gs`): `construirPayloadEncuesta` la busca con el mismo prefijo de la PQRS (`nombreCompletoPrefijo` = «Nombre Completo»);
+  solo llegan las respuestas de la rama elegida, así que no se cruza con la de la PQRS. Un Form sin esa pregunta en la Encuesta manda null.
+  `aviso-correo.gs` la pone primero en el correo de la encuesta. **Hay que pegar el cambio en el proyecto de Apps Script del Form** (no se despliega solo).
+- **`ingest-formulario` v9**: la guarda (espacios colapsados, recortada a 200 para no perder la encuesta) y la pone en el correo de Resend de la encuesta.
+- **Panel** (`encuestas.js`, `encuestas.html`): columna «Nombre o razón social» en Respuestas y en las alertas de Indicadores; campo en el modal Editar
+  (primero, con el foco). Sin buscador ni segmento por cliente.
+- Probado: SQL en una transacción revertida (alta, vacío y > 200 rechazados por el CHECK, admin la normaliza y la borra, > 200 al editar, calificación sigue
+  bloqueada, historial, no-admin 0 filas, `authenticated` no ejecuta la función); la función en Node con Supabase y Resend simulados (19 casos, 5 nuevos); el
+  Apps Script con los servicios de Google simulados (14 casos, 4 nuevos); la página con un arnés de navegador y un Supabase simulado (tabla escapada, editar,
+  sin cambios, borrar, error del servidor, historial, alertas, Lector, celular). Tras aplicarla: columna, CHECK y trigger listos, la función desplegada es la
+  del repo y responde 401 sin secreto, sin advertencias nuevas del asesor de seguridad. **No probado con una respuesta real del Form.**
 
 Pruebas: no hay suite en el repo. Para verificar la UI se usó jsdom con un cliente Supabase
 simulado en memoria; la RLS y los triggers se probaron en SQL dentro de transacciones que se revierten

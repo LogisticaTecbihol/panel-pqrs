@@ -31,9 +31,11 @@ var QUESTION_TITLES = {
   branchPqrs: 'Petición, Queja o Reclamo',
   branchEncuesta: 'Encuesta de Satisfacción del servicio',
 
-  // Rama PQRS
+  // Rama PQRS (y Encuesta, ver abajo)
   // "Nombre Completo" se busca por PREFIJO (getRespuestaParcial), no exacto:
   // algunos Forms usan "Nombre Completo" y otros "Nombre Completo o Razón Social".
+  // La Encuesta usa el mismo prefijo (Chía Abagó tiene esa pregunta en las dos ramas; un Form que no la
+  // tenga en la Encuesta manda null). Solo llegan las respuestas de la rama que eligió la persona.
   nombreCompletoPrefijo: 'Nombre Completo',
   contacto: 'Correo electrónico o Celular (Para dar respuesta y seguimiento a su solicitud)',
   tipoSolicitud: 'Tipo de solicitud',
@@ -133,6 +135,7 @@ function construirPayloadEncuesta(itemResponses) {
   return {
     tipo_registro: 'encuesta',
     empresa_sigla: EMPRESA_SIGLA,
+    nombre_completo: getRespuestaParcial(itemResponses, QUESTION_TITLES.nombreCompletoPrefijo),
     municipio: getRespuestaExacta(itemResponses, QUESTION_TITLES.municipio),
     asesor_nombre: getRespuestaExacta(itemResponses, QUESTION_TITLES.asesorNombre),
     canal_adquisicion: canal,

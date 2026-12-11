@@ -264,6 +264,7 @@ async function handlePqrs(supabaseAdmin: ReturnType<typeof createClient>, body: 
 async function handleEncuesta(supabaseAdmin: ReturnType<typeof createClient>, body: any) {
   const {
     empresa_sigla,
+    nombre_completo, // opcional (migración 0060): «Nombre Completo o Razón Social» del Form
     municipio,
     asesor_nombre,
     canal_adquisicion,
@@ -297,6 +298,7 @@ async function handleEncuesta(supabaseAdmin: ReturnType<typeof createClient>, bo
 
   const insertRow: Record<string, unknown> = {
     empresa_sigla,
+    nombre_completo: nombreCliente(nombre_completo),
     municipio,
     asesor_nombre: asesor_nombre || null,
     canal_adquisicion,
@@ -346,8 +348,17 @@ function correoPqrs(folio: string, body: any): { subject: string; html: string }
   return { subject: `Nuevo PQRS ${folio} (${empresa})`, html }
 }
 
+// Nombre o razón social del cliente en una encuesta: espacios colapsados, vacío = null y máximo 200 caracteres
+// (lo que exige el CHECK de la columna). Se recorta en vez de rechazar: la encuesta no se pierde por un nombre largo.
+function nombreCliente(valor: unknown): string | null {
+  if (valor === null || valor === undefined) return null
+  const limpio = String(valor).replace(/\s+/g, ' ').trim()
+  return limpio ? Array.from(limpio).slice(0, 200).join('') : null
+}
+
 function correoEncuesta(body: any): { subject: string; html: string } {
   const empresa = nombreEmpresa(body.empresa_sigla)
+  const cliente = nombreCliente(body.nombre_completo)
   const notas = CALIFICACIONES_LABEL.map(([campo]) => Number(body[campo]))
   const promedio = notas.reduce((a, b) => a + b, 0) / notas.length
   const promedioTxt = promedio.toFixed(1).replace('.', ',')
@@ -365,6 +376,7 @@ function correoEncuesta(body: any): { subject: string; html: string } {
 
   const html = `
     <h2>Nueva encuesta de satisfacción: ${esc(empresa)}${baja ? ' ⚠ con calificación baja' : ''}</h2>
+    ${cliente ? `<p><b>Nombre o razón social:</b> ${esc(cliente)}</p>` : ''}
     <p><b>Municipio:</b> ${esc(body.municipio)}</p>
     ${body.asesor_nombre ? `<p><b>Asesor:</b> ${esc(body.asesor_nombre)}</p>` : ''}
     <p><b>Dónde adquirió los productos:</b> ${esc(canal)}</p>

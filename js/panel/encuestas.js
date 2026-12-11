@@ -168,6 +168,7 @@
       return '<tr>' +
         '<td>' + fmtDate(r.creado_en) + chipEditada(r) + '</td>' +
         '<td><span class="sigla-badge sigla-' + r.empresa_sigla + '">' + escHtml(etiquetaEmpresa(r.empresa_sigla)) + '</span></td>' +
+        '<td class="enc-cliente">' + escHtml(r.nombre_completo || '') + '</td>' +
         '<td>' + escHtml(r.municipio) + '</td>' +
         '<td>' + escHtml(r.asesor_nombre || '') + '</td>' +
         '<td>' + escHtml(canalDe(r)) + '</td>' +
@@ -185,15 +186,18 @@
   }
 
   // ══════════════ Edición de una respuesta (solo admin) ══════════════
-  // Editable: empresa, municipio, asesor, canal (y su texto "Otro") y comentarios. Las calificaciones y la fecha no: lo impide el
+  // Editable: empresa, nombre o razón social (0060), municipio, asesor, canal (y su texto "Otro") y comentarios. Las calificaciones y la fecha no: lo impide el
   // trigger de la BD, que además sella quién/cuándo y guarda el antes/después en encuestas_satisfaccion_historial.
   var CAMPO_EDIT = {
-    empresa_sigla: 'Empresa', municipio: 'Municipio', asesor_nombre: 'Asesor', canal_adquisicion: 'Canal',
+    empresa_sigla: 'Empresa', nombre_completo: 'Nombre o razón social', municipio: 'Municipio', asesor_nombre: 'Asesor', canal_adquisicion: 'Canal',
     canal_adquisicion_otro: 'Canal: texto de “Otro”', comentarios_adicionales: 'Comentarios',
   };
+  // Calificaciones corregidas por SQL (ver CLAUDE.md, «Corregir una calificación»): el historial las nombra como en la tabla.
+  CAMPOS.forEach(function (c) { CAMPO_EDIT[c] = CAMPO_LABEL[c]; });
   var editando = null, guardando = false;
 
   function textoONull(v) { v = (v || '').trim(); return v === '' ? null : v; }
+  function espaciosONull(v) { return textoONull((v || '').replace(/\s+/g, ' ')); }   // como la BD: espacios internos colapsados
   function valHist(v) { return v === null || v === undefined || v === '' ? '<em>(vacío)</em>' : esc(v); }
 
   function alternarOtro() { $('ee-otro-wrap').style.display = $('ee-canal').value === 'Otro' ? '' : 'none'; }
@@ -206,6 +210,7 @@
     $('ee-empresa').innerHTML = EMPRESAS_PQRS.map(function (s) {
       return '<option value="' + esc(s) + '"' + (s === r.empresa_sigla ? ' selected' : '') + '>' + esc(etiquetaEmpresa(s)) + '</option>';
     }).join('');
+    $('ee-nombre').value = r.nombre_completo || '';
     $('ee-municipio').value = r.municipio || '';
     $('ee-asesor').value = r.asesor_nombre || '';
     $('ee-canal').value = r.canal_adquisicion;
@@ -215,7 +220,7 @@
     $('ee-cal').innerHTML = CAMPOS.map(function (c) { return '<span>' + esc(CAMPO_CORTO[c]) + ' <b>' + esc(r[c]) + '</b></span>'; }).join('');
     $('ee-aud').textContent = r.modificado_en ? 'Última modificación por ' + (r.modificado_por_nombre || '—') + ' el ' + fmtDateTime(r.modificado_en) : 'Esta respuesta no se ha modificado.';
     $('ee-guardar').disabled = false;
-    MODAL.open('editar-overlay', 'ee-municipio');
+    MODAL.open('editar-overlay', 'ee-nombre');
     cargarHistorial(r.id);
   }
 
@@ -243,6 +248,7 @@
     var r = editando, canal = $('ee-canal').value;
     var nuevo = {
       empresa_sigla: $('ee-empresa').value,
+      nombre_completo: espaciosONull($('ee-nombre').value),
       municipio: $('ee-municipio').value.trim(),
       asesor_nombre: textoONull($('ee-asesor').value),
       canal_adquisicion: canal,
@@ -461,11 +467,12 @@
       }).join('');
       return '<tr><td>' + esc(fmtDate(r.creado_en)) + chipEditada(r) + '</td>' +
         '<td><span class="sigla-badge sigla-' + esc(r.empresa_sigla) + '">' + esc(etiquetaEmpresa(r.empresa_sigla)) + '</span></td>' +
+        '<td class="enc-cliente">' + esc(r.nombre_completo || '') + '</td>' +
         '<td>' + esc(r.municipio) + '</td><td>' + esc(r.asesor_nombre || '') + '</td><td>' + esc(canalDe(r)) + '</td>' +
         '<td>' + chips + '</td><td class="ind-num">' + esc(r[GENERAL]) + '</td>' +
         '<td class="enc-coment">' + esc(r.comentarios_adicionales || '') + '</td></tr>';
     });
-    var cuerpo = tabla([{ t: 'Fecha' }, { t: 'Empresa' }, { t: 'Municipio' }, { t: 'Asesor' }, { t: 'Canal' }, { t: 'Calificaciones bajas' }, { t: 'General', num: 1 }, { t: 'Comentarios' }],
+    var cuerpo = tabla([{ t: 'Fecha' }, { t: 'Empresa' }, { t: 'Nombre o razón social' }, { t: 'Municipio' }, { t: 'Asesor' }, { t: 'Canal' }, { t: 'Calificaciones bajas' }, { t: 'General', num: 1 }, { t: 'Comentarios' }],
       filas, 'Ninguna respuesta con calificación de 1 o 2. 👏') +
       (bajas.length > MAX_ALERTAS ? '<div class="ind-note">Se muestran las ' + MAX_ALERTAS + ' más recientes de ' + fmtN(bajas.length) + '. Afina con los filtros de fecha o empresa.</div>' : '');
     return card('Respuestas con calificación baja (1 o 2)', cuerpo, { full: true, sub: fmtN(bajas.length) + ' de ' + fmtN(cur.n) + ' respuestas' });

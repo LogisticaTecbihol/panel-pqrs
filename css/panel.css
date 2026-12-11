@@ -425,6 +425,7 @@ body.kb-page #main { max-width: 2200px; }
 .enc-scroll thead th { position: sticky; top: 0; }
 .enc-chip { display: inline-block; background: #fde8e8; color: #922b21; border-radius: 10px; padding: 1px 8px; margin: 0 4px 2px 0; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
 .enc-coment { white-space: normal; min-width: 200px; max-width: 340px; }
+.enc-cliente { min-width: 140px; max-width: 260px; overflow-wrap: anywhere; }
 .enc-editada { display: inline-block; background: #fff7e6; color: #92400e; border: 1px solid #fbd38d; border-radius: 10px; padding: 0 7px; margin-left: 6px; font-size: 0.68rem; font-weight: 700; white-space: nowrap; cursor: help; }
 .enc-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .enc-form .full { grid-column: 1 / -1; }

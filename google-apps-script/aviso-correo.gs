@@ -161,6 +161,7 @@ function avisoCorreoEncuesta(p, error) {
   var canal = p.canal_adquisicion === 'Otro' && p.canal_adquisicion_otro ? 'Otro: ' + p.canal_adquisicion_otro : p.canal_adquisicion;
 
   var datos = avisoFilas([
+    ['Nombre o razón social', p.nombre_completo],
     ['Municipio', p.municipio],
     ['Asesor', p.asesor_nombre],
     ['Dónde adquirió los productos', canal],
@@ -201,7 +202,7 @@ function probarAviso() {
     urgencia: 'BAJA', desea_respuesta: false, adjuntos: [],
   }, 'PRUEBA', null);
   var okEncuesta = avisarPorCorreo({
-    tipo_registro: 'encuesta', empresa_sigla: sigla, municipio: 'PRUEBA', asesor_nombre: '',
+    tipo_registro: 'encuesta', empresa_sigla: sigla, nombre_completo: 'PRUEBA - Cliente de ejemplo', municipio: 'PRUEBA', asesor_nombre: '',
     canal_adquisicion: 'Directo', calificacion_calidad_producto: 5, calificacion_atencion_asesor_tecnico: 5,
     calificacion_atencion_servicio_logistica: 4, calificacion_tiempos_respuesta: 4, calificacion_relacion_calidad_precio: 5,
     calificacion_satisfaccion_general: 5,
