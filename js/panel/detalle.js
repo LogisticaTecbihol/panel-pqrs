@@ -600,7 +600,7 @@
     cambio_estado: 'Cambio de estado',
     asignacion: 'Asignación',
     nota: 'Nota',
-    notificacion_enviada: 'Aviso enviado al equipo',
+    notificacion_enviada: 'Aviso por correo enviado',
     adjunto_agregado: 'Adjunto agregado',
     edicion_datos: 'Datos de la solicitud corregidos',
     gestion_registrada: 'Gestión registrada',
@@ -622,6 +622,13 @@
           : 'Asignado a ' + escHtml(b.detalle.a_nombre || 'sin asignar');
       }
       if (b.tipo_evento === 'adjunto_agregado' && b.detalle) detalleTxt = escHtml(b.detalle.nombre || '');
+      // Aviso al equipo (NOTIFY_TEAM_EMAILS; los eventos anteriores a 0059 no traen `destino`) o a los contactos de la empresa (0059).
+      if (b.tipo_evento === 'notificacion_enviada') {
+        detalleTxt = b.detalle && b.detalle.destino === 'empresa'
+          ? 'a los contactos de ' + escHtml(etiquetaEmpresa(b.detalle.empresa)) +
+            (b.detalle.total > 1 ? ' (' + escHtml(b.detalle.enviados) + ' de ' + escHtml(b.detalle.total) + ' correos)' : '')
+          : 'al equipo';
+      }
       if ((b.tipo_evento === 'gestion_registrada' || b.tipo_evento === 'gestion_eliminada') && b.detalle) {
         detalleTxt = escHtml(TIPO_GESTION[b.detalle.tipo] || b.detalle.tipo || '') +
           (b.detalle.fecha ? ' del ' + escHtml(fmtDateOnly(b.detalle.fecha)) : '');

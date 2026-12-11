@@ -39,7 +39,8 @@ Panel interno del holding con dos áreas:
 - `supabase/functions/` — Edge Functions (`ingest-formulario`, `create-user-pqrs`, `solicitud-mercadeo-pedidos`,
   `notificar-solicitante`, `solicitud-evento-pedidos`, `notificar-evento-solicitante`, `impacto-evento`).
 - `google-apps-script/` — plantilla del script puente (se despliega manualmente
-  en el editor de Apps Script de cada Form, no vía CI).
+  en el editor de Apps Script de cada Form, no vía CI), `aviso-correo.gs` (aviso por correo opcional desde Google)
+  y `reenviar-respuestas-fallidas.gs`.
 - `scripts/importar_historico_pqrs.mjs` — script de un solo uso para importar
   el histórico de respuestas ya existentes (Node.js, no forma parte de la app).
 - `.github/workflows/keep-alive.yml` — evita que Supabase pause el proyecto
@@ -246,7 +247,58 @@ mismo de Mercadeo/Eventos:
 - Probado en SQL en una transacción revertida (folio y siguiente, PQRS + bitácora + encuesta de Chía Abagó; IAS/PARCELAR siguen su numeración;
   `TECBIHOL` y `OTROS` rechazados; `authenticated` no ejecuta el consecutivo). Interfaz con un arnés de navegador y un Supabase simulado
   (dashboard con filtro, detalle, encuestas: lista, filtro, modal Editar e Indicadores). La función desplegada responde 401 sin secreto; `probarConexion` y el reenvío funcionaron
-  contra producción. **El activador `onFormSubmit` no se ha visto funcionar todavía**: se confirma con la primera respuesta real del Form.
+  contra producción. El activador `onFormSubmit` ya funciona: entre el 9 y el 11-dic-2026 llegaron solas 3 encuestas reales (al 2026-12-11 aún no hay PQRS reales).
+Avisos por correo de este Form: ver «Avisos por correo a los contactos de cada empresa» (0059).
+
+### Avisos por correo a los contactos de cada empresa (migración 0059, aplicada el 2026-12-11; `ingest-formulario` v8)
+
+Pedido del usuario: que cada PQRS y cada Encuesta nueva del Form de Chía Abagó se avise por correo a dos contactos (uno de Chía Abagó y operaciones).
+Antes solo avisaban las PQRS, siempre a `NOTIFY_TEAM_EMAILS` (todas las empresas), y las encuestas a nadie.
+- **Tabla `pqrs_avisos_correo`**: una fila por empresa y correo (`empresa_sigla` de PQRS, `correo` en minúsculas, `avisar_pqrs`, `avisar_encuestas`, `activo`;
+  única por empresa+correo). Sirve para cualquier empresa: basta agregar filas. **Se administra con SQL** (sin pantalla); la lee solo `ingest-formulario`
+  (service_role); un admin la puede leer, nadie escribe desde el navegador. **Los correos NO van en el repo** (se cargaron con un INSERT aparte): consultar la tabla.
+  Para quitar a alguien: `activo = false`.
+- **`ingest-formulario` v8**: tras registrar (nunca con `creado_en`, la importación histórica) busca los contactos activos de la empresa con el aviso de ese tipo y
+  envía **un correo por destinatario** (si Resend rechaza a uno, los demás igual lo reciben), 600 ms entre envíos (límite de 2/s de Resend). En PQRS, quien ya
+  recibió el aviso del equipo no recibe un segundo. El correo de encuesta lleva municipio, asesor, canal, las 6 calificaciones con color, el promedio, los
+  comentarios y «⚠ con calificación baja» (algún 1 o 2) en el asunto. Ningún fallo de correo hace fallar el registro. El HTML de los dos correos ahora escapa
+  lo que viene del Form (antes iba tal cual) y muestra «Chía Abagó» en vez de la sigla. Si `RESEND_API_KEY`/`NOTIFY_TEAM_EMAILS` faltan ya no se anota
+  «aviso enviado» en la bitácora (antes sí, sin haber enviado nada).
+- **Bitácora de la PQRS**: `notificacion_enviada` lleva `destino` (`equipo` o `empresa`, con `empresa`, `enviados`, `total`); `detalle.js` la muestra como
+  «Aviso por correo enviado: al equipo» / «…: a los contactos de CHÍA ABAGÓ» (los eventos anteriores, sin `destino`, salen como del equipo). Las encuestas no
+  tienen bitácora: el resultado queda solo en el log de la función («Aviso (encuestas) de CHIA_ABAGO: enviado a N de M contactos»).
+- **Remitente de Resend**: al aplicarlo `RESEND_FROM` NO estaba configurado (los avisos de oct-2026 salieron de `onboarding@resend.dev`). Con ese remitente de
+  pruebas Resend solo entrega al dueño de la cuenta (hoy el correo de operaciones), así que **el contacto de Gmail de Chía Abagó no recibe nada hasta verificar un
+  dominio en Resend** (resend.com > Domains, registros DNS) y guardar el secreto `RESEND_FROM` (p. ej. `PQRS <pqrs@dominio-verificado>`). Mientras tanto el rechazo
+  queda en el log como «no se pudo enviar al contacto i de N: Resend respondió 403…» y la PQRS/encuesta se registra igual.
+  **Decisión del usuario (2026-12-11): ese contacto se avisa desde Google** (ver «Aviso por correo desde Apps Script», abajo) y su fila de
+  `pqrs_avisos_correo` quedó `activo = false` para que Resend no lo intente (ni lo duplique si un día se verifica el dominio). La fila de operaciones
+  sigue activa: recibe las PQRS por el aviso del equipo y las encuestas por esta tabla.
+- Probado: la función en Node con Supabase y Resend simulados (14 casos: equipo + empresa sin repetir, HTML escapado, equipo caído, Resend rechaza a uno, sin
+  API key, tabla inexistente, importación histórica, otra empresa, encuesta con y sin calificación baja, Resend caído, encuesta inválida, secreto incorrecto);
+  la tabla en SQL en una transacción revertida (mayúsculas, formato, lista con coma, empresa ajena, sin ningún aviso, repetido; admin lee y no escribe, no-admin
+  no ve filas, `anon` sin acceso). Tras desplegar: responde 401 sin secreto, el código desplegado es el del repo y el asesor de seguridad no muestra advertencias
+  nuevas. **No probado con una respuesta real del Form** (el primer envío real lo confirma).
+
+### Aviso por correo desde Apps Script (sin migración, 2026-12-11)
+
+`google-apps-script/aviso-correo.gs`: archivo opcional que se agrega al proyecto de Apps Script de un Form (junto a la plantilla) para avisar cada respuesta
+con `MailApp`, desde la cuenta de Google dueña del trigger, a las direcciones de la Script Property `AVISO_CORREOS` (separadas por comas; **nunca en el código**,
+el repo es público). No depende de Resend ni de un dominio. Hoy: Form de Chía Abagó → el contacto de Gmail de Chía Abagó.
+- `onFormSubmit` de `ingest-template.gs` llama a `avisarPorCorreo(payload, folio, error)` después de registrar en el panel, y también si el registro falló
+  (el correo dice «⚠ … sin registrar en el panel» con el motivo; luego el error se relanza como siempre). La llamada va con `typeof avisarPorCorreo === 'function'`:
+  los Forms sin `aviso-correo.gs` o sin la propiedad funcionan igual que antes. `reenviar-respuestas-fallidas.gs` usa `enviarAIngest` directo: el reenvío no avisa.
+- PQRS: folio, tipo, área (con su texto), urgencia (🔴 en el asunto si es ALTO), fecha del evento, nombre, identificación, contacto, si desea respuesta, ciudad,
+  producto/lote, pedido, descripción, comentarios y enlaces a los adjuntos de Drive (que solo abre quien tenga acceso a esos archivos). Encuesta: lo mismo que el
+  correo del panel. Todo escapado; los campos vacíos no salen. Nunca lanza excepciones (cuota agotada o error de MailApp → solo el log de ejecución).
+- `probarAviso()`: manda un PQRS y una encuesta de EJEMPLO a `AVISO_CORREOS` sin tocar el panel, y sirve para autorizar el permiso de enviar correo.
+  **Ese permiso lo debe dar la MISMA cuenta que instaló el trigger**: mientras no lo haga, el trigger falla con «Se requiere autorización» y las respuestas no
+  llegan al panel (se recuperan con `reenviar-respuestas-fallidas.gs`).
+- Probado en Node con los servicios de Google simulados (10 casos: PQRS y encuesta con el payload armado desde respuestas del Form, registro fallido, sin la
+  propiedad, sin el archivo, MailApp caído, cuota agotada, falla al leer el Form, `probarAviso` con y sin propiedad). **Instalado por el usuario el 2026-12-11** en el
+  proyecto del Form de Chía Abagó (cuenta dueña del script: la de soporte PQR de Chía Abagó): `AVISO_CORREOS` configurada, permiso de enviar correo autorizado y
+  `probarAviso` entregó los dos correos de prueba. **El aviso de una respuesta real todavía no se ha visto**: se confirma en Apps Script > Ejecuciones
+  («Aviso por correo enviado a 1 destinatario(s)») con la primera respuesta del Form.
 
 ## Configuración pendiente tras clonar (secretos del Edge Function)
 
@@ -260,6 +312,9 @@ Edge Functions > Secrets) antes de que el puente funcione en producción:
   el registro se guarda igual, solo no se envía el correo.
 - `PANEL_BASE_URL` (opcional) — URL base del panel para el link del correo de
   aviso; por defecto `https://logisticatecbihol.github.io/panel-pqrs`.
+- `RESEND_FROM` (opcional, pero necesario para avisar a correos de fuera) — remitente de
+  un dominio verificado en Resend. Sin él se usa `onboarding@resend.dev`, que solo entrega al
+  dueño de la cuenta de Resend. Los contactos por empresa están en la tabla `pqrs_avisos_correo` (0059).
 
 ## Módulo Mercadeo
 

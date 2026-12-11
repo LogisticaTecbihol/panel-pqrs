@@ -13,6 +13,8 @@
  *   5. Ejecuta la función `crearTrigger` una vez (seleccionarla arriba y pulsar ▶ Ejecutar)
  *      para instalar el trigger onFormSubmit. La primera vez pedirá autorizar permisos.
  *   6. Para probar sin esperar una respuesta real del Form, ejecuta `probarConexion`.
+ *   7. (Opcional) Aviso por correo de cada respuesta, enviado desde Google: agrega el archivo
+ *      aviso-correo.gs y sigue sus instrucciones (Script Property AVISO_CORREOS).
  *
  * IMPORTANTE: los títulos de pregunta en QUESTION_TITLES deben coincidir EXACTO (incluida
  * puntuación) con el texto de la pregunta en el Form. Si tu Form tiene una redacción
@@ -73,11 +75,11 @@ var CANAL_MAP = {
 
 // ── Trigger principal ─────────────────────────────────────────────────────
 function onFormSubmit(e) {
+  var payload = null;
   try {
     var itemResponses = e.response.getItemResponses();
     var rama = getRespuestaExacta(itemResponses, QUESTION_TITLES.branch);
 
-    var payload;
     if (rama === QUESTION_TITLES.branchEncuesta) {
       payload = construirPayloadEncuesta(itemResponses);
     } else {
@@ -90,8 +92,13 @@ function onFormSubmit(e) {
     } else {
       Logger.log('Encuesta registrada correctamente');
     }
+    // Aviso por correo desde Google (opcional): solo si el proyecto tiene aviso-correo.gs
+    // y la Script Property AVISO_CORREOS. Nunca lanza excepciones.
+    if (typeof avisarPorCorreo === 'function') avisarPorCorreo(payload, folio, null);
   } catch (err) {
     Logger.log('Error en onFormSubmit: ' + err);
+    // Si no quedó en el panel, el aviso lo dice (así la respuesta no pasa desapercibida).
+    if (typeof avisarPorCorreo === 'function') avisarPorCorreo(payload, null, err);
     // Si esto falla repetidamente, revisa el log de ejecuciones en Apps Script
     // (Ver > Ejecuciones) y el log de la función ingest-formulario en Supabase.
     throw err;
