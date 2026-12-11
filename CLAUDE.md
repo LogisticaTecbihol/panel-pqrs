@@ -1087,6 +1087,12 @@ importación, SQL de mantenimiento) el trigger no interviene. Si nada cambió no
 modificados. Las respuestas editadas llevan el chip "✏️ Editada" (tooltip con quién y cuándo) en Respuestas y en las alertas de Indicadores;
 los indicadores usan los valores corregidos. Dos admins editando a la vez: gana el último guardado (el historial conserva ambos cambios).
 
+**Corregir una calificación** (excepción, solo por SQL): la interfaz y el trigger la siguen bloqueando. Sin sesión el trigger no interviene, así que la corrección
+se hace con un UPDATE que también fija `modificado_por = NULL`, `modificado_por_nombre` (quién la pidió y por qué) y `modificado_en = now()`, más una fila en
+`encuestas_satisfaccion_historial` con `cambios = {"<campo>": {"antes": x, "despues": y}}` (el modal solo entiende ese formato: el motivo va en el nombre). Así sale
+el chip «✏️ Editada» y el historial. Hecho una vez, el 2026-12-11: respuesta **#53** (Chía Abagó, 9-dic-2026), «Atención asesor técnico» 1 → 5, pedido por
+Operaciones porque el texto de las opciones de esa pregunta estaba mal en el Form (el cliente quiso poner 5).
+
 Pruebas: no hay suite en el repo. Para verificar la UI se usó jsdom con un cliente Supabase
 simulado en memoria; la RLS y los triggers se probaron en SQL dentro de transacciones que se revierten
 (`DO` + `SET LOCAL ROLE authenticated` + `RAISE EXCEPTION` final).
